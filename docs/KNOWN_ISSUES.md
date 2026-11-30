@@ -45,7 +45,7 @@
 | `ghcr.io/blockscout/smart-contract-verifier:v1.11.2` | Contract verifier | none | Ubuntu 24.04 ca-certificates 20260816ubuntu0.24.04.2, used through OpenSSL | yes: downloads Solidity compilers from `binaries.soliditylang.org` | v1.11.1 (published 2026-10-28; v1.11.0 held "emSign ECC Root CA - G3" on Ubuntu ca-certificates 20260601~24.04.1); v1.11.2 (published 2026-11-09) keeps the clean bundle | fixed (adopted v0.13.0, 2026-10-29) | 2026-11-09, bundle read in image | sandbox |
 | `ghcr.io/blockscout/blockscout:v12.0.4` | Explorer backend (source-built; the build upgrades the Alpine CA packages and pins nine exact Hex lock entries, among them hackney and certifi) | none (castore 1.0.22, certifi 2.18.0 and the Alpine bundle hold 118 certificates each; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | app bundle: castore 1.0.22 and certifi 2.18.0 (hackney 4.10.2); Alpine ca-certificates 20261020-r0 (upgraded by `build-images.sh`; the hexpm base ships 20260909-r0) | yes: token metadata fetches can leave the cluster (market data is disabled) | none upstream: v12.0.4 locks hackney 4.8.5, which requires certifi ~> 2.17.0; certifi 2.18.0 needs hackney 4.8.6 or later, so `build-images.sh` swaps exact, checksummed lock entries for hackney 4.10.2 and certifi 2.18.0 (and seven more) into upstream's lock | fixed (adopted on development, 2026-11-11) | 2026-11-11, all three stores read in the running pod by openssl and certificate DER match | sandbox |
 | `ghcr.io/blockscout/frontend:v2.13.0` | Explorer frontend (source-built with the Next.js 16.4.3 that upstream's lockfile carries, on Node 24.22.3; see the Blockscout source-build item below) | emSign ECC Root CA - G3 (embedded in the `@next/swc-linux-arm64-musl` binary under `/app/deploy/tools/sitemap-generator` only; Node's built-in roots and the OS bundle are clean) | app bundle: Node 24.22.3 built-in roots (118 certificates); Alpine ca-certificates-bundle 20261020-r0; the `@next/swc` 16.4.3 binary carries its own root list (the same package version as before) | no: in-cluster backend only; the SWC binary is not loaded at runtime (the `next-server` process maps only `node_datachannel.node`, and the startup sitemap tool maps no native module) | none yet (the `@next/swc` 16.4.6 binary, the newest, embeds the root as well) | open | 2026-11-18, Node roots (118) and OS bundle (118) re-read in the built v2.13.0 image on Node 24.22.3 (neither distrusted root present); the full certificate of "emSign ECC Root CA - G3" is present in the `@next/swc-linux-arm64-musl` 16.4.3 binary under the sitemap generator and nowhere else, unchanged from the v2.12.1 image | sandbox |
-| NGINX Gateway Fabric `2.8.1` (control plane and nginx data plane) | Gateway controller and proxy | none | Distroless Debian bundle (148 certificates) with Go 1.27.3; Alpine ca-certificates 20261020-r0 (nginx image, 118 certificates) | no: Kubernetes API and in-cluster upstreams only | v2.8.1 (published 2026-11-03; v2.8.0 held "AAA Certificate Services" in the control plane and "emSign ECC Root CA - G3" in the nginx image) | fixed (adopted v0.14.1, 2026-11-11) | 2026-11-11, bundle read in both images | sandbox |
+| NGINX Gateway Fabric `2.9.1` (control plane and nginx data plane) | Gateway controller and proxy | none | Control plane: distroless Debian bundle (148 certificates; "emSign ECC Root CA - C3", "emSign Root CA - C1" and "emSign Root CA - G1" are present and are not distrusted) with Go 1.27.4. nginx image: Alpine 3.24.4 ca-certificates 20261020-r0 (118 certificates) | no: Kubernetes API and in-cluster upstreams only | v2.8.1 (published 2026-11-03; v2.8.0 held "AAA Certificate Services" in the control plane and "emSign ECC Root CA - G3" in the nginx image) | fixed (adopted v0.14.1, 2026-11-11; pin moved to 2.9.1, 2026-11-30) | 2026-11-30, bundle read in both images | sandbox |
 | `nginxinc/nginx-unprivileged:1.30.6-alpine`, as built into the NB UI image | NB UI runtime | none in the built image (the pinned base alone still holds emSign ECC Root CA - G3 in Alpine ca-certificates 20260909-r0) | Alpine ca-certificates 20261020-r0, upgraded by the NB UI build (118 certificates; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | no: inbound only (serves static files) | the NB UI build upgrades the CA packages; no newer 1.30 base image has been published since 2026-10-19 | fixed (NB UI build, 2026-11-30) | 2026-11-30, bundle read in the built image and in the base | sandbox |
 | `crytic/slither-action` (Contracts CI) | Static analysis in CI (the action builds its image `FROM python:3.10`) | AAA Certificate Services; emSign ECC Root CA - G3 (system store of the `python:3.10` base) | Debian 13 ca-certificates 20250419 in `python:3.10` (pushed 2026-10-06); `solc-select` fetches through the pip-installed certifi, which was not read | yes: downloads `solc` (and `wget` installs in the action's entrypoint) | none yet (action v0.4.2 from 2026-01-16 is the newest release, and the `python:3.10` tag has not been rebuilt since 2026-10-06; Python 3.10 reached end of life in October 2026) | open | 2026-11-11, bundle read in the `python:3.10` image | sandbox |
 | `busybox:1.38.0` | Blockscout migration init container (waits for Postgres with `nc -z`) | none | no CA store in the image (no `/etc/ssl`; the 1.37.0 image had none either) | no: inbound only (port probe, no TLS) | not affected (no CA store) | fixed (adopted v0.13.0, 2026-10-29) | 2026-10-29, image filesystem read | sandbox |
@@ -134,6 +134,50 @@
   model (not confirmed).
 - A change to those lines or a new query version can raise new alerts; check
   what the line logs before dismissing one.
+
+## Gateway can report `Programmed=False` after the move to NGINX Gateway Fabric 2.9.1
+- Seen on this sandbox's in-place upgrade from 2.8.1 to 2.9.1 on 2026-11-30.
+  Traffic worked on every hostname, but the `Gateway` and all four listeners
+  stayed `Programmed=False` with "nginx image version mismatch". The new data
+  plane had been configured; six seconds later the old, still terminating 2.8.1
+  pod reconnected to the new controller, was rejected, and that result stayed in
+  the status.
+- It did not clear in the following seven minutes, nor on another
+  `./sandbox.sh start`. Restarting the controller cleared it, with no failed
+  request and without replacing the data-plane pod:
+
+  ```bash
+  kubectl --context kind-cluster-cbdc-monoledger -n nginx-gateway rollout restart deploy/ngf-nginx-gateway-fabric
+  ```
+
+- [Upstream issue 6196](https://github.com/nginx/nginx-gateway-fabric/issues/6196)
+  describes the same stale status and was open on 2026-11-30. It was seen once
+  here, so it may not happen on every upgrade. The sandbox scripts do not read
+  this condition. Check it with
+  `kubectl --context kind-cluster-cbdc-monoledger -n nginx-gateway get gateway gateway -o yaml`.
+
+## Gateway API 1.7.0 CRDs block a downgrade
+- The Gateway API 1.7.0 bundle, installed with NGINX Gateway Fabric 2.9, ships a
+  `safe-upgrades` `ValidatingAdmissionPolicy` that refuses CRDs of version 1.6
+  or older. On the upgraded sandbox, a server-side dry run of the 1.6.3 bundle
+  that 2.8.1 installs was refused for all ten CRDs.
+- To go back to 2.8.1, delete the policy and its binding first, then revert the
+  version and image pins and run `./infra/infra.sh start`:
+
+  ```bash
+  kubectl --context kind-cluster-cbdc-monoledger delete validatingadmissionpolicybinding safe-upgrades.gateway.networking.k8s.io
+  ```
+
+  ```bash
+  kubectl --context kind-cluster-cbdc-monoledger delete validatingadmissionpolicy safe-upgrades.gateway.networking.k8s.io
+  ```
+
+  The downgrade itself has not been exercised. A clean cluster
+  (`./sandbox.sh delete`, then `start`) has no policy to remove.
+- The deploy script applies the Gateway API CRDs client-side. In the 1.7.0
+  bundle the `HTTPRoute` CRD is about 251 KB as JSON, close to the 262,144-byte
+  annotation limit that client-side apply runs into; the apply succeeds today.
+  If a later bundle is rejected as too long, apply it server-side.
 
 ## Local QBFT topology has one validator
 - The default sandbox has one QBFT validator, so it has immediate deterministic
@@ -489,7 +533,7 @@
 
 - Every third-party image in `common/images.yaml` (Besu, Postgres, the Python
   base of BENS, the smart-contract verifier, the nginx base of the NB UI, the
-  local registry), the Node base in `common/node-version.env`, the Kind node
+  local registry, the two NGINX Gateway Fabric images), the Node base in `common/node-version.env`, the Kind node
   image, and the Blockscout build bases in `services/blockscout/build-images.sh`
   is pinned as `<repo>:<tag>@sha256:<multi-arch index digest>`, so amd64 and
   arm64 hosts resolve the same content and a re-pushed tag changes nothing
@@ -558,15 +602,17 @@
   tracks, except the two that are pinned by commit); the optional local tools
   `contracts/slither.sh` (`trailofbits/eth-security-toolbox:latest`, amd64-only)
   and `services/blockscout/bens-microservice/regen-openapi.sh`
-  (`openapitools/openapi-generator-cli`, no tag); the NGINX Gateway Fabric
-  images, which the chart tags by its version (`common/versions.yaml`); and the
-  system images inside the Kind node, which the pinned node image carries.
+  (`openapitools/openapi-generator-cli`, no tag); and the system images inside
+  the Kind node, which the pinned node image carries.
 - Offline builds: a digest reference cannot be a retag target, so the NB UI,
   NB Bond API and BENS builds cannot reuse the local registry's copy of their
   bases the way a tag-only reference could. After a host Docker cache wipe, one
   upstream pull by digest brings each base back; until then those builds need
   the network. The NB UI build also needs it for its package upgrade (above).
-  The sandbox's own pods still pull from the local registry only.
+  The sandbox's own pods still pull from the local registry only, except the
+  gateway's: the cluster pulls the two NGINX Gateway Fabric images from ghcr.io,
+  so a fresh cluster needs the network for them. `registry-sync` does not copy
+  them.
 
 ## Blockscout does not show BENS names
 - Blockscout returns `ens_domain_name: null` for transaction parties that

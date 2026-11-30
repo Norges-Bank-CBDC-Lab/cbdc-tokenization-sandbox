@@ -36,7 +36,8 @@ This source repository does not relicense software that is only referenced or
 pulled at build/deploy time. Current examples include:
 
 - Hyperledger Besu 26.11.2 (Apache-2.0), pinned in `common/images.yaml`
-- NGINX Gateway Fabric
+- NGINX Gateway Fabric (control-plane and nginx data-plane images pinned in
+  `common/images.yaml` under `nginx_gateway_fabric`)
 - Docker Distribution Registry
 - Node.js runtime images
 - Python runtime images
