@@ -53,6 +53,9 @@ NB_UI_NGINX_BASEIMAGE=nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed46
 # reference NB_UI_BASEIMAGE expecting the nginx runtime base.
 NB_UI_BASEIMAGE=$NB_UI_NGINX_BASEIMAGE
 
+NGF_CONTROLLER_BASEIMAGE=ghcr.io/nginx/nginx-gateway-fabric:2.9.1@sha256:7b4f9e1251d86c1d7c3633429f5d5a240ce697c560144357edb432ff743e702d
+NGF_DATA_PLANE_BASEIMAGE=ghcr.io/nginx/nginx-gateway-fabric/nginx:2.9.1@sha256:ae4d54941cb6368eddb7e9500604d6ce0b4797f4d1c5e131051fcb53ebdde205
+
 KIND_REGISTRY_NAME=kind-registry
 KIND_REGISTRY_PORT=5001
 KIND_REGISTRY_IMAGE=registry:3.1.2@sha256:d4032d4cc323c1731c707931ecada07a53076eac38e3b61ae57533f170f2c6c3
@@ -1130,8 +1133,13 @@ function createKindCluster() {
 function deployApiGateway() {
     # cf https://docs.nginx.com/nginx-gateway-fabric/get-started/
     NGINX_GATEWAY_FABRIC_VERSION="$(getNginxGatewayFabricVersion)"
+    local controller_image data_plane_image
+    controller_image="$(getNginxGatewayFabricControllerImage)"
+    data_plane_image="$(getNginxGatewayFabricDataPlaneImage)"
 
-    # add gateway api resources
+    # add gateway api resources. Since Gateway API 1.7.0 its safe-upgrades
+    # admission policy rejects older CRDs, so see docs/KNOWN_ISSUES.md before
+    # going back to an earlier NGINX Gateway Fabric version.
     kubectl kustomize "https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/standard?ref=v${NGINX_GATEWAY_FABRIC_VERSION}" | kubectl --context=kind-$CLUSTER_NAME apply -f -
 
     # NGF's own CRDs (gateway.nginx.org). Helm installs a chart's CRDs only on
@@ -1154,7 +1162,11 @@ function deployApiGateway() {
          --version ${NGINX_GATEWAY_FABRIC_VERSION} \
          --kube-context kind-$CLUSTER_NAME \
          --namespace nginx-gateway \
-         --create-namespace
+         --create-namespace \
+         --set-string nginxGateway.image.repository="$(imageRepo "$controller_image")" \
+         --set-string nginxGateway.image.tag="$(imageTag "$controller_image")@${controller_image#*@}" \
+         --set-string nginx.image.repository="$(imageRepo "$data_plane_image")" \
+         --set-string nginx.image.tag="$(imageTag "$data_plane_image")@${data_plane_image#*@}"
 
     helm upgrade --kube-context "kind-$CLUSTER_NAME" gateway $REPO_ROOT/infra/gateway \
          --install \
@@ -1237,7 +1249,15 @@ function getBlockscoutChartVersion() {
 }
 
 function getNginxGatewayFabricVersion() {
-    getVersionValue "charts.nginx_gateway_fabric" "2.8.1"
+    getVersionValue "charts.nginx_gateway_fabric" "2.9.1"
+}
+
+function getNginxGatewayFabricControllerImage() {
+    getImageValue "nginx_gateway_fabric.controller" "$NGF_CONTROLLER_BASEIMAGE"
+}
+
+function getNginxGatewayFabricDataPlaneImage() {
+    getImageValue "nginx_gateway_fabric.data_plane" "$NGF_DATA_PLANE_BASEIMAGE"
 }
 
 function getBlockscoutDbImage() {

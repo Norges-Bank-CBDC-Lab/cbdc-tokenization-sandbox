@@ -29,7 +29,10 @@ integrators.
   kind node image, the Blockscout build bases, every Dockerfile base), that
   each file repeating a reference from `common/images.yaml` carries the same
   value, and names the file when it does not. Offline; the two Blockscout
-  source-built refs are release tags and stay tag-only
+  source-built refs are release tags and stay tag-only. It also requires the
+  NGINX Gateway Fabric image tags, the version label on the gateway NodePort
+  Service and the shell fallback to equal the chart version in
+  `common/versions.yaml`
 - `report-image-pin-updates.py`: non-blocking staleness report for those pins.
   It lists pins whose tag now resolves to a different digest (`MOVED`) and newer
   tags in the same line (`NEWER`), and always exits 0. Needs the network; a

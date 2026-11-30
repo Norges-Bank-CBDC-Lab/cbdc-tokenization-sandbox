@@ -22,12 +22,20 @@ both. The separate local-registry cache survives either command.
 
 The NGINX Gateway Fabric chart version is pinned in `common/versions.yaml`
 (`charts.nginx_gateway_fabric`), and the same version is the `app.kubernetes.io/version`
-label in `infra/gateway/templates/nodeport-config.yaml`. On every `start`,
+label in `infra/gateway/templates/nodeport-config.yaml`. The control-plane and
+data-plane images are pinned by tag and index digest under
+`nginx_gateway_fabric` in `common/images.yaml` (repeated as fallbacks in
+`common/helpers.sh`) and passed to the chart as image values; the cluster pulls
+them from ghcr.io. `check-image-pins.py` fails when their tags or the other
+copies of the version differ from the chart version. On every `start`,
 `deployApiGateway` applies two CRD sets at that release before the chart
 upgrade: the Gateway API CRDs (client-side, from NGF's kustomize base) and
 NGF's own `gateway.nginx.org` CRDs (server-side with `--force-conflicts`). Helm
 installs a chart's CRDs only on first install, so the second apply is what
-moves an existing cluster's NGF CRDs to a new release.
+moves an existing cluster's NGF CRDs to a new release. Since Gateway API 1.7.0
+an admission policy refuses older CRDs; see "Gateway API 1.7.0 CRDs block a
+downgrade" in `docs/KNOWN_ISSUES.md` before going back, and the entry above it
+if the `Gateway` reports `Programmed=False` after an upgrade.
 
 ## Local Registry Workflow
 

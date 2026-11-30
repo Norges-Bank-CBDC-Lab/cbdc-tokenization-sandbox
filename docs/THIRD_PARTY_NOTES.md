@@ -36,7 +36,8 @@ This source repository does not relicense software that is only referenced or
 pulled at build/deploy time. Current examples include:
 
 - Hyperledger Besu 26.11.2 (Apache-2.0), pinned in `common/images.yaml`
-- NGINX Gateway Fabric
+- NGINX Gateway Fabric (control-plane and nginx data-plane images pinned in
+  `common/images.yaml` under `nginx_gateway_fabric`)
 - Docker Distribution Registry
 - Node.js runtime images
 - Python runtime images
@@ -50,7 +51,10 @@ pulled at build/deploy time. Current examples include:
 - BusyBox image references in Helm templates
 - `nginxinc/nginx-unprivileged` (BSD-2-Clause), used as the runtime stage
   of the `services/nb-ui/Dockerfile` multi-stage build (and pinned in
-  `common/images.yaml` under `nb_ui.nginx`).
+  `common/images.yaml` under `nb_ui.nginx`). The build upgrades nginx and the
+  base's nginx modules (BSD-2-Clause) from nginx.org's Alpine repository, and
+  the Alpine packages with security fixes from Alpine's repository, each under
+  its own licence. The set of installed packages is the same as the base's.
 - `node` (MIT), used as the builder stage of `services/nb-ui/Dockerfile`
   and as the builder + runtime stages of `services/nb-bond-api/Dockerfile`
   (pinned in `common/node-version.env`).

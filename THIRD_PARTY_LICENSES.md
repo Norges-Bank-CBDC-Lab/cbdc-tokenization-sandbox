@@ -188,7 +188,7 @@ this source repository.
 | Docker Distribution Registry | Apache-2.0 | External local registry image |
 | Node.js | MIT | External image for the NB Bond API runtime and the NB UI build stage (pinned in `common/node-version.env`) |
 | Python | PSF-2.0 | External runtime image for BENS |
-| `nginxinc/nginx-unprivileged` | BSD-2-Clause | Runtime stage of the NB UI image (pinned in `common/images.yaml` under `nb_ui.nginx`) |
+| `nginxinc/nginx-unprivileged` | BSD-2-Clause | Runtime stage of the NB UI image (pinned in `common/images.yaml` under `nb_ui.nginx`); the NB UI build upgrades nginx and its modules from nginx.org's Alpine repository |
 | PostgreSQL | PostgreSQL License | External database image for Blockscout/BENS |
 | Blockscout Helm charts | GPL-3.0 | Pulled at deploy time |
 | Blockscout application | GPL-3.0 | Built locally from pinned upstream source tags (`./sandbox.sh build-images`); upstream no longer publishes release images. The backend image (v12 and later) also contains Alpine's `ffmpeg` (GPL-2.0-or-later AND LGPL-2.1-or-later), built and run locally and not redistributed. The frontend image carries prebuilt native binaries from its lockfile: LGPL-3.0 `sharp` libvips and MPL-2.0 `node-datachannel`, also built and run locally and not redistributed |
