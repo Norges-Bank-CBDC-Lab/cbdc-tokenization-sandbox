@@ -298,7 +298,7 @@ The UI is a thin client over the NB Bond API:
 Deployment shape in the local sandbox: a multi-stage Dockerfile in
 `services/nb-ui/` builds the React bundle inside the Node builder image
 and copies the result into an `nginxinc/nginx-unprivileged` runtime
-image. The lifecycle script (`./nb-ui.sh start`) builds the image,
+image, on top of which the build upgrades nginx and some Alpine packages. The lifecycle script (`./nb-ui.sh start`) builds the image,
 tags it with a content hash of the build inputs, pushes to the local
 Kind registry, and helm-installs the chart. The chart's only runtime
 twist is a ConfigMap mount that overlays `/usr/share/nginx/html/config.js`
