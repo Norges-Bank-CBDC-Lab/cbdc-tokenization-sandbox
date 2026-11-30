@@ -11,6 +11,8 @@ multi-arch index digest. This check enforces that, in one place per concern:
   * every other file that repeats one of those references (Dockerfile ARG
     defaults, chart fallback values, shell defaults) carries exactly the same
     value, and the check names the file when it does not;
+  * the NGINX Gateway Fabric image tags, and the other places that repeat its
+    version, equal the chart version in common/versions.yaml;
   * the Blockscout build script's base images carry a digest;
   * no Dockerfile in the repo names a literal base image without a digest.
 
@@ -59,6 +61,31 @@ DUPLICATE_SITES = (
     ),
     ("common/helpers.sh", r"^NB_UI_NGINX_BASEIMAGE=(\S+)\s*$", "nb_ui.nginx"),
     ("common/helpers.sh", r"^KIND_REGISTRY_IMAGE=(\S+)\s*$", "local_registry"),
+    (
+        "common/helpers.sh",
+        r"^NGF_CONTROLLER_BASEIMAGE=(\S+)\s*$",
+        "nginx_gateway_fabric.controller",
+    ),
+    (
+        "common/helpers.sh",
+        r"^NGF_DATA_PLANE_BASEIMAGE=(\S+)\s*$",
+        "nginx_gateway_fabric.data_plane",
+    ),
+)
+
+# NGINX Gateway Fabric images must carry the chart's version as their tag, and
+# these places repeat that version: (file, regex with one capture group).
+GATEWAY_VERSION_PATH = "common/versions.yaml"
+GATEWAY_VERSION_PATTERN = r"^  nginx_gateway_fabric:\s*(\S+)\s*$"
+GATEWAY_VERSION_SITES = (
+    (
+        "common/helpers.sh",
+        r'getVersionValue "charts\.nginx_gateway_fabric" "([^"]+)"',
+    ),
+    (
+        "infra/gateway/templates/nodeport-config.yaml",
+        r'^    app\.kubernetes\.io/version: "([^"]+)"\s*$',
+    ),
 )
 
 # Files whose Docker base images are not in common/images.yaml.
@@ -136,6 +163,31 @@ def check_duplicate_sites(images: dict[str, str]) -> list[str]:
             errors.append(
                 f"{relative_path}: {matches[0]!r} differs from common/images.yaml "
                 f"{key} {expected!r}; update it to the same value"
+            )
+    return errors
+
+
+def check_gateway_version(images: dict[str, str]) -> list[str]:
+    found = re.findall(
+        GATEWAY_VERSION_PATTERN, read_text(GATEWAY_VERSION_PATH), flags=re.MULTILINE
+    )
+    if len(found) != 1:
+        return [f"{GATEWAY_VERSION_PATH}: expected one nginx_gateway_fabric version"]
+    version = found[0]
+    errors: list[str] = []
+    for key in ("nginx_gateway_fabric.controller", "nginx_gateway_fabric.data_plane"):
+        ref = images.get(key, "")
+        if ref.split("@", 1)[0].rpartition(":")[2] != version:
+            errors.append(
+                f"common/images.yaml: {key} is {ref!r}, but its tag must be the "
+                f"chart version {version} from {GATEWAY_VERSION_PATH}"
+            )
+    for relative_path, pattern in GATEWAY_VERSION_SITES:
+        matches = re.findall(pattern, read_text(relative_path), flags=re.MULTILINE)
+        if matches != [version]:
+            errors.append(
+                f"{relative_path}: expected the NGINX Gateway Fabric version "
+                f"{version} once, found {matches}"
             )
     return errors
 
@@ -236,6 +288,7 @@ def main() -> int:
     errors: list[str] = []
     errors.extend(check_images_yaml(images))
     errors.extend(check_duplicate_sites(images))
+    errors.extend(check_gateway_version(images))
     errors.extend(check_kind_node_image())
     errors.extend(check_blockscout_build_bases())
     errors.extend(check_dockerfiles())
