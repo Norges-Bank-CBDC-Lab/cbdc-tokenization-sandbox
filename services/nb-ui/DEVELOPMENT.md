@@ -213,10 +213,18 @@ to the pod's Service like any other backend.
   `common/node-version.env` runs `npm ci && npm run build`; the result is
   COPYed into the `nginxinc/nginx-unprivileged` Alpine runtime image, whose
   tag is pinned in `common/images.yaml` under `nb_ui.nginx`.
+- On top of that base, the runtime stage installs nginx 1.30.8 (and the base's
+  four nginx modules) from nginx.org's Alpine repository at exact versions,
+  checked against the nginx.org signing key in the base, and raises the Alpine
+  packages with security fixes to minimum versions. It then removes the
+  `.apk-new` config copies and restores the base's ownership of `/etc/nginx`, so
+  the image keeps the base's configuration and runs as uid 101. Drop the step
+  when the pinned base ships those versions (see `docs/KNOWN_ISSUES.md`).
 - `./nb-ui.sh start` (or `./sandbox.sh start`) calls `deployNBUI` in
   `common/helpers.sh`, which:
-  1. Pulls both stage bases through Docker (`loadImageToKind`) so the
-     build works offline.
+  1. Pulls both stage bases through Docker (`loadImageToKind`). The package
+     upgrade in the runtime stage needs network access unless Docker already
+     caches that layer.
   2. Computes a short content-hash over `src/`, `public/`, `package*.json`,
      `index.html`, `vite.config.js`, `Dockerfile`, and the Node builder and
      nginx runtime base image refs → the image tag.
