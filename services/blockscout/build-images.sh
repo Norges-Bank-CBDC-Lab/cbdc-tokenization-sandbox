@@ -67,8 +67,9 @@ git clone --depth 1 --branch "$backend_tag" https://github.com/blockscout/blocks
 backend_release_version="${backend_tag#v}"
 
 # Upstream's runtime stage installs its packages without upgrading the ones the
-# hexpm base image already carries, which leaves an Alpine ca-certificates
-# bundle older than the one Alpine 3.22 now publishes. Upgrade the two CA
+# hexpm base image already carries, which can leave an Alpine ca-certificates
+# bundle older than the one Alpine publishes for its branch (the Alpine 3.22
+# base did; the 3.24.3 base carries the current one). Upgrade the two CA
 # packages in the same install step. See docs/KNOWN_ISSUES.md.
 backend_apk_text="add jq curl ffmpeg"
 backend_dockerfile="$backend_tmp/docker/Dockerfile"
@@ -91,8 +92,8 @@ echo "🔧 Upgrading the Alpine CA packages in the backend runtime stage"
 # base): set the tag, read `docker buildx imagetools inspect <tag>` for the
 # index digest, edit both lines below, and run scripts/verification/
 # check-image-pins.py. See docs/KNOWN_ISSUES.md.
-backend_base_tag="hexpm/elixir:1.20.4-erlang-28.5.0.7-alpine-3.22.6"
-backend_base_pinned="${backend_base_tag}@sha256:2dde7b063115d2d91fdb7d070cd3d5c97572a0119167f3327741a88096276b1a"
+backend_base_tag="hexpm/elixir:1.20.5-erlang-29.1.2-alpine-3.24.3"
+backend_base_pinned="${backend_base_tag}@sha256:d4a56ccb80b8aeedcb7d9d4a56b4b5b229ec684aaea537dfac39cd146fb3aea5"
 
 if [[ "$(awk -v ref="$backend_base_tag" '$1 == "FROM" && $2 == ref { n++ } END { print n + 0 }' "$backend_dockerfile")" != "2" ]]; then
     echo "❌ Expected exactly two 'FROM $backend_base_tag' stages in the upstream backend Dockerfile ($backend_tag); review the base pin in $(basename "$0")"
@@ -103,9 +104,7 @@ awk -v ref="$backend_base_tag" -v pinned="$backend_base_pinned" '$1 == "FROM" &&
 mv "$backend_dockerfile.patched" "$backend_dockerfile"
 echo "🔧 Pinned the backend stages to ${backend_base_pinned}"
 
-# Upstream's lockfile resolves certifi 2.17.0, whose bundled root list still
-# carries the distrusted eMudhra root, and hackney 4.8.5 pins certifi to
-# ~> 2.17.0. It also locks cowboy 2.20.0, cowlib 2.21.0 and jose 1.11.12, which
+# Upstream's lockfile locks cowboy 2.20.0, cowlib 2.21.0 and jose 1.11.12, which
 # have published advisories fixed in cowboy 2.21.0, cowlib 2.22.0 and jose
 # 1.11.13. The deps stage therefore swaps the mix.lock entries below,
 # checksums included, into upstream's lock by package name and then runs
@@ -113,6 +112,11 @@ echo "🔧 Pinned the backend stages to ${backend_base_pinned}"
 # newest release at build time, so the same recipe always builds the same
 # dependency set; a plain `mix deps.update` moved hackney, certifi, h2, quic,
 # idna and webtransport between 2026-11-10 and 2026-11-15 and broke fresh builds.
+# Upstream v12.1.0 locks certifi 2.18.0 (whose root list drops the distrusted
+# eMudhra root), hackney 4.10.2, h2, quic, ssl_verify_fun and webtransport
+# itself, so earlier versions of this recipe pinned those six too; the step
+# fails if a pinned entry is already in upstream's lock, so a pin goes when
+# upstream catches up.
 # The step fails closed if upstream's lock no longer has exactly one entry for a
 # pinned package, if the lock after `mix deps.get` differs from the pins, if
 # anything other than the pinned packages changed, or if Hex has retired a
@@ -128,15 +132,9 @@ echo "🔧 Pinned the backend stages to ${backend_base_pinned}"
 # soak the resulting image before releasing it. certifi and the others do not
 # update by themselves. See docs/KNOWN_ISSUES.md.
 backend_lock_pins=(
-    '  "certifi": {:hex, :certifi, "2.18.0", "bd5f34eb8fe7c3eee3c705c1f9472174e8d4c353fc9c09a4cb937b891e80e329", [:rebar3], [], "hexpm", "a8b61115e393a2298b20451a36beffdabe08e61bc16cc1926d7991f6721103bf"},'
     '  "cowboy": {:hex, :cowboy, "2.21.0", "16befcb9b60e81119c2aa5864d33b1494855138c71a2d0c95e4d878d850fde71", [:make, :rebar3], [{:cowlib, ">= 2.22.0 and < 3.0.0", [hex: :cowlib, repo: "hexpm", optional: false]}, {:ranch, ">= 1.8.0 and < 3.0.0", [hex: :ranch, repo: "hexpm", optional: false]}], "hexpm", "90b4d6fe91806054538349dbeabcac86315a3fdaec4eb491f5445259668398f6"},'
     '  "cowlib": {:hex, :cowlib, "2.22.0", "ed32663b11e0b96c4fc2e7d42cf627cd095f006e78a24d0c6b98a91f2e532cd3", [:make, :rebar3], [], "hexpm", "b1ea5995d8f1ab5086ae7afe710c2075c7872c7e1acaf45dd0db7595e900c0fc"},'
-    '  "h2": {:hex, :h2, "0.15.1", "471e3e2db4d7edae8c8263c402f5f6f126a5a8bf6adc9d6b2a0c74942ff488d9", [:rebar3], [], "hexpm", "47863ce75a6c7eb81a677dd527f5eeaa0c1fb3bcdc575864fd61e77bee2c9857"},'
-    '  "hackney": {:hex, :hackney, "4.10.2", "ea3514d4c8a591a228e30e67d89cbf59288fe11e34fafd3206e9694f08ff2804", [:rebar3], [{:certifi, "~> 2.18.0", [hex: :certifi, repo: "hexpm", optional: false]}, {:h2, "~> 0.15.0", [hex: :h2, repo: "hexpm", optional: false]}, {:idna, "~> 7.1.0", [hex: :idna, repo: "hexpm", optional: false]}, {:mimerl, "~> 1.5", [hex: :mimerl, repo: "hexpm", optional: false]}, {:parse_trans, "3.4.2", [hex: :parse_trans, repo: "hexpm", optional: false]}, {:quic, "~> 2.6.1", [hex: :quic, repo: "hexpm", optional: false]}, {:ssl_verify_fun, "~> 1.1.0", [hex: :ssl_verify_fun, repo: "hexpm", optional: false]}, {:webtransport, "~> 0.5.3", [hex: :webtransport, repo: "hexpm", optional: false]}], "hexpm", "1225636fa9ea37c2996312ff1b80e88c0d1176d1c094a59984d2e16a8a108583"},'
     '  "jose": {:hex, :jose, "1.11.13", "94abcd8bf98eb9f007272918bd3f5ffb613e8d250567de233e6c2b2456319005", [:mix, :rebar3], [], "hexpm", "15d8bd0f01ab29d1771e8da1f60f9c98725b23a17f7312cdd40e8e2757bd98c7"},'
-    '  "quic": {:hex, :quic, "2.6.1", "ba18b003f58f538a67fd4fab6566dc05e483dd3a21fccadaf1ae4b5b9cbdc8c0", [:rebar3], [], "hexpm", "6657e3fd6ac1720b243402421a9ea1b7293a98dbd1e58374f57c72a4dcbe7a9c"},'
-    '  "ssl_verify_fun": {:hex, :ssl_verify_fun, "1.1.9", "4ff292dc16e728fde1235cf5fa6bcd3ca01864004526f71a4a70935509d1a7f1", [:make, :mix, :rebar3], [], "hexpm", "19f24ad715ef6255d530b2f0db8b2d2191ae435b6527234e943f523e84ed0895"},'
-    '  "webtransport": {:hex, :webtransport, "0.5.5", "fdc0f5ddf004465caea8370fc4af1d955ad9f3f545ac91131fa20cb02d6f196e", [:rebar3], [{:h2, "~> 0.15.1", [hex: :h2, repo: "hexpm", optional: false]}, {:quic, "~> 2.6.1", [hex: :quic, repo: "hexpm", optional: false]}], "hexpm", "6825b53829c122f34a14e099384f860fa625de1d825dfd17c2fa67e8cfbc4080"},'
 )
 backend_pinned_names="$(printf '%s\n' "${backend_lock_pins[@]}" | cut -d'"' -f2 | tr '\n' ' ' | sed 's/ $//')"
 
