@@ -10,11 +10,15 @@
 - `eslint-plugin-react` (nb-ui) is held on `minimatch` 3.1.5 and `brace-expansion`
   1.1.21 by a scoped override. Its newest release (7.37.5) calls `minimatch(...)` as a
   function, which `minimatch` 11 no longer exports, so five of its rules would
-  throw on the forced version. `npm audit` therefore keeps reporting the 3.1.5 copy
-  (GHSA-g3hv-75wg-m249) until `eslint-plugin-react` ships a release that takes
-  `minimatch` 11; then delete the scoped override and re-resolve. The `deepmerge`
-  advisory (GHSA-gcqx-w48m-w2h4, via `jest-config`) also has no upstream fix. The
-  plan is `docs/plans/archive/npm-audit-minimatch-glob-2026-11/`.
+  throw on the forced version. The 3.1.5 copy is outside the advisory's range
+  (GHSA-g3hv-75wg-m249 affects `minimatch` 7.0.0 up to 11.0.0, first patched in
+  11.0.1), and `npm audit` reports 0 vulnerabilities with it in place (checked
+  2026-12-02), so the hold-back is a compatibility pin, not an open advisory.
+  Delete the scoped override and re-resolve once `eslint-plugin-react` ships a
+  release that takes `minimatch` 11. The `deepmerge` 4.3.1 advisory
+  (GHSA-gcqx-w48m-w2h4, low, via `jest-config`) has no upstream fix; `npm audit`
+  does not report it today. The plan is
+  `docs/plans/archive/npm-audit-minimatch-glob-2026-11/`.
 - Treat every Dependabot alert against an overridden package as an
   override-bump task: update the pin in the `overrides` block and
   regenerate the affected lockfile entries via a scratch full-resolve
@@ -544,6 +548,25 @@
   forward).
 - Follow-up: watch upstream for a restored publication channel and switch
   back to pulled images when release tags reappear.
+
+## Blockscout v12.1.0: internal-transactions list status and newest-block lookups
+- The global `/api/v2/internal-transactions` list returns `meta.status` 2 ("Some
+  internal transactions within this block range have not yet been processed")
+  where v12.0.4 returned 1. v12.1.0 checks the pending blocks up to the chain head
+  on the first page, and the sandbox disables the internal-transactions fetcher
+  (`INDEXER_DISABLE_INTERNAL_TRANSACTIONS_FETCHER`), so every block with
+  transactions stays pending (402 pending block operations before the upgrade,
+  407 after five new transaction blocks). Per-transaction internal-transaction
+  responses were identical on both versions. How the explorer's own list page
+  renders the status was not seen in a browser.
+- Right after a restart, `/api/v2/blocks/<number>` for the newest block answered
+  404 until the next block was imported, while the same block resolved by hash.
+  This was seen once on v12.1.0 and not compared on v12.0.4, so it may not be
+  new. A check that looks up the newest block by number straight after a restart
+  can hit it; waiting for the next block clears it.
+- Follow-up: re-check both on the next Blockscout pin move, and drop the entry
+  when the status is no longer 2 or the explorer is confirmed to render it
+  harmlessly.
 
 ## Third-party images are pinned by tag and digest
 
