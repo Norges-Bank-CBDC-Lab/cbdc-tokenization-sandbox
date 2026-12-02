@@ -2,8 +2,8 @@
 
 ## Root `overrides` security pins go stale silently
 - The root `package.json` `overrides` block pins transitive packages
-  (currently `ws`, `undici`, `js-yaml`, `qs`, `minimatch`, and `glob`, plus a
-  scoped `minimatch` hold-back for `eslint-plugin-react`) as security floors.
+  (currently `ws`, `undici`, `js-yaml`, `qs`, `minimatch`, `glob`, and
+  `cross-spawn`, plus a scoped `minimatch` hold-back for `eslint-plugin-react`) as security floors.
   Nothing in CI flags when a newer patched
   version supersedes a pin, so the floors themselves become the reason
   Dependabot alerts stay open.
