@@ -43,7 +43,7 @@
 |---|---|---|---|---|---|---|---|---|
 | `kindest/node:v1.36.4` | Kind node (containerd, kubelet) | AAA Certificate Services; emSign ECC Root CA - G3 | Debian 13 ca-certificates 20250419 (the fixed build is 20250419+deb13u1); containerd 2.3.4 | yes: containerd pulls images that are not in the local registry | none yet (v1.36.4 is still the newest 1.36 node image, the pinned digest is unchanged, and Kind v0.33.0 is the newest Kind release; needs a node image built on the fixed Debian ca-certificates) | open | 2026-11-11, bundle read in image | sandbox |
 | `ghcr.io/blockscout/smart-contract-verifier:v1.11.2` | Contract verifier | none | Ubuntu 24.04 ca-certificates 20260816ubuntu0.24.04.2, used through OpenSSL | yes: downloads Solidity compilers from `binaries.soliditylang.org` | v1.11.1 (published 2026-10-28; v1.11.0 held "emSign ECC Root CA - G3" on Ubuntu ca-certificates 20260601~24.04.1); v1.11.2 (published 2026-11-09) keeps the clean bundle | fixed (adopted v0.13.0, 2026-10-29) | 2026-11-09, bundle read in image | sandbox |
-| `ghcr.io/blockscout/blockscout:v12.0.4` | Explorer backend (source-built; the build upgrades the Alpine CA packages and pins nine exact Hex lock entries, among them hackney and certifi) | none (castore 1.0.22, certifi 2.18.0 and the Alpine bundle hold 118 certificates each; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | app bundle: castore 1.0.22 and certifi 2.18.0 (hackney 4.10.2); Alpine ca-certificates 20261020-r0 (upgraded by `build-images.sh`; the hexpm base ships 20260909-r0) | yes: token metadata fetches can leave the cluster (market data is disabled) | none upstream: v12.0.4 locks hackney 4.8.5, which requires certifi ~> 2.17.0; certifi 2.18.0 needs hackney 4.8.6 or later, so `build-images.sh` swaps exact, checksummed lock entries for hackney 4.10.2 and certifi 2.18.0 (and seven more) into upstream's lock | fixed (adopted on development, 2026-11-11) | 2026-11-11, all three stores read in the running pod by openssl and certificate DER match | sandbox |
+| `ghcr.io/blockscout/blockscout:v12.1.0` | Explorer backend (source-built; the build upgrades the Alpine CA packages and pins three exact Hex lock entries: cowboy, cowlib and jose) | none (castore 1.0.22, certifi 2.18.0 and the Alpine bundle hold 118 certificates each; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | app bundle: castore 1.0.22 and certifi 2.18.0 (hackney 4.10.2); Alpine ca-certificates 20261020-r0 (the hexpm base for Alpine 3.24.3 already ships it; `build-images.sh` still upgrades the packages, so a newer Alpine build is taken) | yes: token metadata fetches can leave the cluster (market data is disabled) | none needed: v12.1.0 locks certifi 2.18.0 and hackney 4.10.2 itself (v12.0.4 locked certifi 2.17.0, so earlier recipes swapped those in) | fixed (adopted on development, 2026-12-02) | 2026-12-02, all three stores read in the running pod by openssl; 118 certificates each, one emSign root (G1) | sandbox |
 | `ghcr.io/blockscout/frontend:v2.13.0` | Explorer frontend (source-built with the Next.js 16.4.3 that upstream's lockfile carries, on Node 24.22.3; see the Blockscout source-build item below) | emSign ECC Root CA - G3 (embedded in the `@next/swc-linux-arm64-musl` binary under `/app/deploy/tools/sitemap-generator` only; Node's built-in roots and the OS bundle are clean) | app bundle: Node 24.22.3 built-in roots (118 certificates); Alpine ca-certificates-bundle 20261020-r0; the `@next/swc` 16.4.3 binary carries its own root list (the same package version as before) | no: in-cluster backend only; the SWC binary is not loaded at runtime (the `next-server` process maps only `node_datachannel.node`, and the startup sitemap tool maps no native module) | none yet (the `@next/swc` 16.4.6 binary, the newest, embeds the root as well) | open | 2026-11-18, Node roots (118) and OS bundle (118) re-read in the built v2.13.0 image on Node 24.22.3 (neither distrusted root present); the full certificate of "emSign ECC Root CA - G3" is present in the `@next/swc-linux-arm64-musl` 16.4.3 binary under the sitemap generator and nowhere else, unchanged from the v2.12.1 image | sandbox |
 | NGINX Gateway Fabric `2.9.1` (control plane and nginx data plane) | Gateway controller and proxy | none | Control plane: distroless Debian bundle (148 certificates; "emSign ECC Root CA - C3", "emSign Root CA - C1" and "emSign Root CA - G1" are present and are not distrusted) with Go 1.27.4. nginx image: Alpine 3.24.4 ca-certificates 20261020-r0 (118 certificates) | no: Kubernetes API and in-cluster upstreams only | v2.8.1 (published 2026-11-03; v2.8.0 held "AAA Certificate Services" in the control plane and "emSign ECC Root CA - G3" in the nginx image) | fixed (adopted v0.14.1, 2026-11-11; pin moved to 2.9.1, 2026-11-30) | 2026-11-30, bundle read in both images | sandbox |
 | `nginxinc/nginx-unprivileged:1.30.6-alpine`, as built into the NB UI image | NB UI runtime | none in the built image (the pinned base alone still holds emSign ECC Root CA - G3 in Alpine ca-certificates 20260909-r0) | Alpine ca-certificates 20261020-r0, upgraded by the NB UI build (118 certificates; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | no: inbound only (serves static files) | the NB UI build upgrades the CA packages; no newer 1.30 base image has been published since 2026-10-19 | fixed (NB UI build, 2026-11-30) | 2026-11-30, bundle read in the built image and in the base | sandbox |
@@ -456,12 +456,17 @@
 - `build-images.sh` also patches three trust-store inputs in the cloned Dockerfiles
   and stops if their text is not found exactly as expected: the backend's
   runtime stage installs with `apk add --upgrade ... ca-certificates
-  ca-certificates-bundle`, so the Alpine bundle matches what Alpine 3.22
-  publishes (the hexpm base image carries an older one); the backend's deps
-  stage swaps nine exact, checksummed `mix.lock` entries (hackney 4.10.2,
-  certifi 2.18.0, cowboy 2.21.0, cowlib 2.22.0, jose 1.11.13, h2 0.15.1,
-  quic 2.6.1, ssl_verify_fun 1.1.9, webtransport 0.5.5) into upstream's lock by
-  package name and runs `mix deps.get`, which fetches exactly those releases. It
+  ca-certificates-bundle`, so the Alpine bundle matches what Alpine 3.24
+  publishes (the hexpm base for Alpine 3.24.3 already carries 20261020-r0, so the
+  step is a no-op today and keeps the bundle current if Alpine publishes a newer
+  one); the backend's deps
+  stage swaps three exact, checksummed `mix.lock` entries (cowboy 2.21.0,
+  cowlib 2.22.0, jose 1.11.13) into upstream's lock by package name and runs
+  `mix deps.get`, which fetches exactly those releases. Through v12.0.4 the
+  recipe pinned six more (hackney 4.10.2, certifi 2.18.0, h2 0.15.1, quic 2.6.1,
+  ssl_verify_fun 1.1.9, webtransport 0.5.5); upstream's v12.1.0 lock carries
+  exactly those entries, so they were dropped, and the build stops if a pinned
+  entry is already in upstream's lock. It
   stops if upstream's lock no longer has exactly one entry for a pinned package,
   if the lock after `mix deps.get` differs from the pins, if any other package's
   lock line changed, or if Hex has retired a pinned release with the reason
@@ -473,8 +478,7 @@
   list no longer holds "emSign ECC Root CA - G3". All three steps need network access
   at build time, as the rest of the source build already does. Remove each one
   once upstream's base image carries the newer bundle or Node release, or its
-  lockfile reaches hackney 4.8.6 or later and cowboy 2.21.0, cowlib 2.22.0 and
-  jose 1.11.13 or later.
+  lockfile reaches cowboy 2.21.0, cowlib 2.22.0 and jose 1.11.13 or later.
 - The backend dependency pins do not move by themselves, and this matters most
   for `certifi`: the build never takes a newer `certifi`, so a later change to
   the root list reaches the sandbox only when someone re-pins. The pins replace a
@@ -495,18 +499,30 @@
   to the umbrella `mix.exs`, run `mix deps.get` against upstream's lock, copy the
   changed lock lines into `backend_lock_pins` in `build-images.sh`, and soak the
   resulting image before releasing it.
-- The backend lockfile also carries Hex package advisories. The pins above
+- The backend lockfile also carries Hex package advisories. The three pins
   clear eleven of them (cowboy 2.20.0, cowlib 2.21.0 and jose 1.11.12 are the
-  affected versions it replaces, all inside upstream's own version
-  constraints). After `build-images.sh` builds the backend it lists what is
-  left with `mix hex.audit`; the listing is informational and never fails the
-  build. What remains for v12.0.4:
+  affected versions they replace, all inside upstream's own version
+  constraints); upstream's v12.1.0 lock itself clears the hackney, ssl_verify_fun
+  and phoenix_html ones. After `build-images.sh` builds the backend it lists what
+  is left with `mix hex.audit`; the listing is informational and never fails the
+  build. What remains for v12.1.0 (25 advisories in 13 packages, read from the
+  build on 2026-12-02):
   - Waiting on upstream: ecto 3.13.6 (high; fixed in 3.14.3, which needs
     decimal 3, while upstream constrains decimal to `~> 2.0` and its `number`
     dependency allows only decimal 1 or 2), decimal 2.4.1 (two medium; fixed in
     3.x), plug_crypto 1.2.5 (medium; fixed in 2.2.1, which needs a newer Phoenix
-    than upstream's exact 1.6.17 pin), and phoenix_html 4.2.1 (medium; upstream's
-    development branch already locks 4.4.0, so the next release should carry it).
+    than upstream's exact 1.6.17 pin), and phoenix 1.6.17 (two high; fixed in
+    1.6.18, but upstream pins 1.6.17 exactly).
+  - Published 2026-11-17 to 2026-11-24, after the v12.0.4 adoption, and present
+    in the v12.0.4 lock as well: db_connection 2.10.2 (high; fixed in 2.10.3),
+    ex_aws 2.7.0 (four: two high, two medium; fixed in 2.8.0) and ex_aws_s3 2.5.9
+    (eight: one high, four medium, three low; fixed in 2.6.0), phoenix_live_view
+    1.2.13 (medium; fixed in 1.2.14, which upstream's development branch already
+    locks), plug 1.20.3 (medium; fixed in 1.20.4) and idna 7.1.0 (medium; fixed in
+    8.0.0). ex_aws and ex_aws_s3 are used only by the NFT media handler's S3
+    upload, and the sandbox values configure no S3 or AWS setting. These are not
+    pinned here: each would be a new pin outside this recipe's scope, and the next
+    upstream release is likely to carry some of them.
   - No fixed version exists: cloak 1.1.4 (high) and cloak_ecto 1.3.0 (medium).
     Only the explorer's account features use them, and the sandbox does not
     configure those.
