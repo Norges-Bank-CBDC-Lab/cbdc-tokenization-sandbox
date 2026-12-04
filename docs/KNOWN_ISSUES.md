@@ -50,7 +50,7 @@
 | `ghcr.io/blockscout/blockscout:v12.1.0` | Explorer backend (source-built; the build upgrades the Alpine CA packages and pins three exact Hex lock entries: cowboy, cowlib and jose) | none (castore 1.0.22, certifi 2.18.0 and the Alpine bundle hold 118 certificates each; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | app bundle: castore 1.0.22 and certifi 2.18.0 (hackney 4.10.2); Alpine ca-certificates 20261020-r0 (the hexpm base for Alpine 3.24.3 already ships it; `build-images.sh` still upgrades the packages, so a newer Alpine build is taken) | yes: token metadata fetches can leave the cluster (market data is disabled) | none needed: v12.1.0 locks certifi 2.18.0 and hackney 4.10.2 itself (v12.0.4 locked certifi 2.17.0, so earlier recipes swapped those in) | fixed (adopted on development, 2026-12-02) | 2026-12-02, all three stores read in the running pod by openssl; 118 certificates each, one emSign root (G1) | sandbox |
 | `ghcr.io/blockscout/frontend:v2.13.0` | Explorer frontend (source-built with the Next.js 16.4.3 that upstream's lockfile carries, on Node 24.22.3; see the Blockscout source-build item below) | emSign ECC Root CA - G3 (embedded in the `@next/swc-linux-arm64-musl` binary under `/app/deploy/tools/sitemap-generator` only; Node's built-in roots and the OS bundle are clean) | app bundle: Node 24.22.3 built-in roots (118 certificates); Alpine ca-certificates-bundle 20261020-r0; the `@next/swc` 16.4.3 binary carries its own root list (the same package version as before) | no: in-cluster backend only; the SWC binary is not loaded at runtime (the `next-server` process maps only `node_datachannel.node`, and the startup sitemap tool maps no native module) | none yet (the `@next/swc` 16.4.6 binary, the newest, embeds the root as well) | open | 2026-11-18, Node roots (118) and OS bundle (118) re-read in the built v2.13.0 image on Node 24.22.3 (neither distrusted root present); the full certificate of "emSign ECC Root CA - G3" is present in the `@next/swc-linux-arm64-musl` 16.4.3 binary under the sitemap generator and nowhere else, unchanged from the v2.12.1 image | sandbox |
 | NGINX Gateway Fabric `2.9.1` (control plane and nginx data plane) | Gateway controller and proxy | none | Control plane: distroless Debian bundle (148 certificates; "emSign ECC Root CA - C3", "emSign Root CA - C1" and "emSign Root CA - G1" are present and are not distrusted) with Go 1.27.4. nginx image: Alpine 3.24.4 ca-certificates 20261020-r0 (118 certificates) | no: Kubernetes API and in-cluster upstreams only | v2.8.1 (published 2026-11-03; v2.8.0 held "AAA Certificate Services" in the control plane and "emSign ECC Root CA - G3" in the nginx image) | fixed (adopted v0.14.1, 2026-11-11; pin moved to 2.9.1, 2026-11-30) | 2026-11-30, bundle read in both images | sandbox |
-| `nginxinc/nginx-unprivileged:1.30.6-alpine`, as built into the NB UI image | NB UI runtime | none in the built image (the pinned base alone still holds emSign ECC Root CA - G3 in Alpine ca-certificates 20260909-r0) | Alpine ca-certificates 20261020-r0, upgraded by the NB UI build (118 certificates; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | no: inbound only (serves static files) | the NB UI build upgrades the CA packages; no newer 1.30 base image has been published since 2026-10-19 | fixed (NB UI build, 2026-11-30) | 2026-11-30, bundle read in the built image and in the base | sandbox |
+| `nginxinc/nginx-unprivileged:1.30.6-alpine`, as built into the NB UI image | NB UI runtime | none in the built image (the pinned base alone still holds emSign ECC Root CA - G3 in Alpine ca-certificates 20260909-r0) | Alpine ca-certificates 20261020-r0, upgraded by the NB UI build (118 certificates; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | no: inbound only (serves static files) | the NB UI build upgrades the CA packages; Docker Hub has published no newer 1.30 base image since 2026-10-19 (see the pin state below) | fixed (NB UI build, 2026-11-30) | 2026-11-30, bundle read in the built image and in the base | sandbox |
 | `crytic/slither-action` (Contracts CI) | Static analysis in CI (the action builds its image `FROM python:3.10`) | AAA Certificate Services; emSign ECC Root CA - G3 (system store of the `python:3.10` base) | Debian 13 ca-certificates 20250419 in `python:3.10` (pushed 2026-10-06); `solc-select` fetches through the pip-installed certifi, which was not read | yes: downloads `solc` (and `wget` installs in the action's entrypoint) | none yet (action v0.4.2 from 2026-01-16 is the newest release, and the `python:3.10` tag has not been rebuilt since 2026-10-06; Python 3.10 reached end of life in October 2026) | open | 2026-11-11, bundle read in the `python:3.10` image | sandbox |
 | `busybox:1.38.0` | Blockscout migration init container (waits for Postgres with `nc -z`) | none | no CA store in the image (no `/etc/ssl`; the 1.37.0 image had none either) | no: inbound only (port probe, no TLS) | not affected (no CA store) | fixed (adopted v0.13.0, 2026-10-29) | 2026-10-29, image filesystem read | sandbox |
 | `hyperledger/besu:26.11.2` | Chain nodes | none | JDK cacerts (Temurin 25.0.5.1, 116 certificates) on Ubuntu 24.04.5; none of the emSign or AAA roots is present (26.11.0 carried "emSign ECC Root CA - C3" and "emSign Root CA - C1", which are different roots) | no: inbound only | Besu 26.10.2 and later | fixed (adopted v0.11.0, 2026-10-27; pin moved to 26.11.2, 2026-11-24) | 2026-11-24, keytool listing of cacerts in image | sandbox |
@@ -601,18 +601,23 @@
   tag now points at a different digest and newer tags in the same line; a weekly
   workflow (`image-pin-report`) runs it and writes the job summary. It never
   fails a build and opens no pull requests.
-- State on 2026-11-30, from `report-image-pin-updates.py`. Patch releases not
-  yet taken: Besu 26.11.3, not assessed yet (the header of `common/images.yaml`
-  says how to bump a pin). Besu moved to 26.11.2 on 2026-11-24, skipping
-  26.11.1, whose only change 26.11.2 carries, and PostgreSQL moved to 18.7 the
-  same day. The NB UI nginx base pin stays on 1.30.6, the newest 1.30 image
-  published (pushed 2026-10-19); the NB UI build upgrades nginx on top of it
-  (next item). Newer lines not taken: Python 3.15 (BENS) and Kind node v1.37.0.
-  `registry:3.1.2` shows as moved, as described above, and `postgres:18.7`,
-  `python:3.14.10` and `node:26.13.1` show as moved too; the pins are
-  unchanged. For `node`, a check on 2026-11-24 showed a rebuild under the same
-  tag (same Node version, all image layers new, the pinned digest still
-  served). The `postgres` and `python` moves were not examined.
+- State on 2026-12-04, from `report-image-pin-updates.py`. Newer releases not
+  taken: Besu 26.11.3 (assessed 2026-12-02; its only change over 26.11.2
+  schedules a fork on the Hoodi test network), registry 3.1.3, Node 26.14.0 and
+  the frontend build base `node:24.23.0-alpine` (the last three not assessed).
+  Newer lines not taken: Python 3.15 (BENS) and Kind node v1.37.0. Besu moved to
+  26.11.2 on 2026-11-24, skipping 26.11.1, whose only change 26.11.2 carries,
+  and PostgreSQL moved to 18.7 the same day. The NB UI nginx base pin stays on
+  1.30.6: Docker Hub, where the pin points, has published no newer
+  `nginxinc/nginx-unprivileged` image in the 1.30 line since 2026-10-19, and the
+  NB UI build upgrades nginx on top of it (next item). The same publisher's
+  `nginx-unprivileged:1.30.8-alpine` is on `ghcr.io/nginx`, `quay.io/nginx` and
+  `public.ecr.aws/nginx` (image built 2026-11-30); it has not been adopted or
+  tested, and the pin report does not see it. `registry:3.1.2`, `postgres:18.7`,
+  `python:3.14.10` and `node:26.13.1` show as moved (their tags resolve to new
+  digests); the pins are unchanged. For `node`, a check on 2026-11-24 showed a
+  rebuild under the same tag (same Node version, all image layers new, the
+  pinned digest still served). The other moves were not examined.
 - The NB UI image upgrades packages on top of its pinned base (since
   2026-11-30). `services/nb-ui/Dockerfile` installs nginx 1.30.8 and the four
   nginx modules the base ships from nginx.org's Alpine repository at exact
@@ -624,7 +629,11 @@
     resolves to the newest build of the package (on 2026-11-30 the zlib minimum
     1.3.2-r1 installed 1.4-r0).
   - The image is about 36 MB larger, because the replaced files stay in the
-    base's layers.
+    base's layers. The running container sees only the new files, but the image
+    still carries the base's nginx 1.30.6 binaries and old libraries in an
+    earlier layer (read from a built image on 2026-12-04), so a scanner that
+    reads every layer can still report them. A base that already ships the fixed
+    versions, or a final stage that flattens the layers, removes them.
   - Nothing reports a later fix in these packages; the pin report compares only
     the base tag. Drop the step when the pinned base ships nginx 1.30.8 or later
     and these package versions.
