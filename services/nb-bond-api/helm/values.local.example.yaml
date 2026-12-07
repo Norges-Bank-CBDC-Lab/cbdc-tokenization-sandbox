@@ -77,6 +77,11 @@ env:
   # Comment heartbeat interval for authenticated /v1/events subscribers.
   # Keep any gateway idle timeout comfortably above this value.
   NB_BOND_API_SSE_HEARTBEAT_MS: "15000"
+  # Number of reverse proxies in front of the API that append to
+  # X-Forwarded-For, so the rate limit counts clients separately. A hop count,
+  # never "trust all". The local sandbox's gateway is one such proxy; unset (0)
+  # keeps one shared allowance, which is enough for a single local user.
+  # TRUST_PROXY_HOPS: "1"
   # Required only when NB_BOND_API_AUTH_MODE=entra:
   # NB_BOND_API_AUTH_ENTRA_TENANT_ID: "<tenant-guid>"
   # NB_BOND_API_AUTH_ENTRA_AUDIENCE: "<bond-api-app-registration-client-id>"

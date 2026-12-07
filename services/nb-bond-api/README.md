@@ -141,6 +141,15 @@ start.
 - `EXPRESS_PORT` – defaults to `8080`
 - `NB_BOND_API_SSE_HEARTBEAT_MS` – SSE comment-heartbeat interval in
   milliseconds (default `15000`). Keep any gateway idle timeout above it.
+- `TRUST_PROXY_HOPS` – number of reverse proxies in front of the API that append
+  to `X-Forwarded-For` (default `0`). The API allows 300 requests per client per
+  minute; behind a proxy, `0` makes every client share one such allowance,
+  because all requests arrive from the proxy's address. Set the real number of
+  proxies to count each client separately. It is a hop count, never "trust
+  everything": a value higher than the real number lets a client forge
+  `X-Forwarded-For` and dodge the limit, and a lower one keeps clients sharing.
+  A port that a proxy appends to the address is ignored, and IPv6 clients are
+  counted per `/56` subnet.
 - `CORS_ALLOWED_ORIGINS` – comma-separated list of origins the CORS middleware accepts.
   Defaults to `http://web.cbdc-sandbox.local` (the local sandbox frontend).
   Override (with multiple comma-separated origins if needed) for a non-local deployment.
