@@ -43,6 +43,24 @@ describe('env-vars', () => {
     expect(envVariables.NB_BOND_API_SSE_HEARTBEAT_MS).toBe(15_000);
   });
 
+  it('defaults TRUST_PROXY_HOPS to 0 and accepts a hop count only', () => {
+    process.env.RPC_URL = 'http://localhost:8545';
+    process.env.GLOBAL_REGISTRY_ADDRESS = '0x0000000000000000000000000000000000000001';
+    process.env.BOND_ADMIN_PK = 'test';
+    delete process.env.TRUST_PROXY_HOPS;
+    expect(loadEnvVars().envVariables.TRUST_PROXY_HOPS).toBe(0);
+
+    jest.resetModules();
+    process.env.TRUST_PROXY_HOPS = '2';
+    expect(loadEnvVars().envVariables.TRUST_PROXY_HOPS).toBe(2);
+
+    for (const invalid of ['true', '-1', '1.5']) {
+      jest.resetModules();
+      process.env.TRUST_PROXY_HOPS = invalid;
+      expect(() => loadEnvVars()).toThrow(/TRUST_PROXY_HOPS/);
+    }
+  });
+
   it('requires operator roles when AUTH_MODE=entra', () => {
     process.env.RPC_URL = 'http://localhost:8545';
     process.env.GLOBAL_REGISTRY_ADDRESS = '0x0000000000000000000000000000000000000001';

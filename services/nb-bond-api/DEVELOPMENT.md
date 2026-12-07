@@ -52,6 +52,7 @@ Important optional settings:
 - `POLL_INTERVAL_MS`: ingestion polling interval (default `3000`).
 - `NB_BOND_API_SSE_HEARTBEAT_MS`: authenticated SSE comment-heartbeat interval
   in milliseconds (default `15000`). Gateway idle timeouts must be higher.
+- `TRUST_PROXY_HOPS`: number of trusted reverse proxies appending to `X-Forwarded-For` (default `0`, header ignored). Above 0 the 300-requests-per-minute limit applies per client instead of per connecting address. Use the exact hop count; Express's `trust proxy = true` is deliberately not offered, since it lets clients forge their address. The limiter is in memory, so each API instance counts on its own. To check a setting, send requests from two clients and compare the `RateLimit` response header: the remaining counts must fall independently.
 - `EXPRESS_PORT`: listen port (default `8080`).
 - `CORS_ALLOWED_ORIGINS`: comma-separated list of origins the CORS middleware accepts. Defaults to `http://web.cbdc-sandbox.local` (the local sandbox frontend at `services/nb-ui/`). Override (with multiple comma-separated origins if needed) for a non-local deployment.
 - `NB_BOND_API_AUTH_MODE`: `none` (default) or `entra`. See §7.7.
