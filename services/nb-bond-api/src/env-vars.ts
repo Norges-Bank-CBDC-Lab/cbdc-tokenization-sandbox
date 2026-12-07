@@ -55,8 +55,9 @@ const envSchema = z.object({
   POLL_INTERVAL_MS: z.coerce.number().int().positive().default(3000),
   NB_BOND_API_SSE_HEARTBEAT_MS: z.coerce.number().int().positive().default(15000),
   // Number of reverse proxies in front of the API that append to
-  // X-Forwarded-For. 0 (the default, and right for the local sandbox) ignores
-  // the header. Above 0, the rate limit counts each client separately. It is a
+  // X-Forwarded-For. 0 (the default) ignores the header, so everything arriving
+  // through one proxy shares one rate-limit allowance. Above 0, the limit
+  // counts each client separately. It is a
   // hop count on purpose: Express's `trust proxy = true` would believe any
   // X-Forwarded-For a client sends and let it dodge the limit. Set it to the
   // real number of proxies; a higher value has the same weakness.
