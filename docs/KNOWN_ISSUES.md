@@ -601,13 +601,16 @@
   tag now points at a different digest and newer tags in the same line; a weekly
   workflow (`image-pin-report`) runs it and writes the job summary. It never
   fails a build and opens no pull requests.
-- State on 2026-12-04, from `report-image-pin-updates.py`. Newer releases not
-  taken: Besu 26.11.3 (assessed 2026-12-02; its only change over 26.11.2
-  schedules a fork on the Hoodi test network), registry 3.1.3, Node 26.14.0 and
-  the frontend build base `node:24.23.0-alpine` (the last three not assessed).
-  Newer lines not taken: Python 3.15 (BENS) and Kind node v1.37.0. Besu moved to
-  26.11.2 on 2026-11-24, skipping 26.11.1, whose only change 26.11.2 carries,
-  and PostgreSQL moved to 18.7 the same day. The NB UI nginx base pin stays on
+- State on 2026-12-10, from `report-image-pin-updates.py` (the Node and registry
+  entries follow the releases of 2026-12-08 and 2026-12-09; see the next item).
+  Newer releases not taken: Besu 26.11.3 (assessed 2026-12-02; its only change
+  over 26.11.2 schedules a fork on the Hoodi test network), registry 3.1.4 (which
+  includes 3.1.3), NGINX Gateway Fabric 2.9.2, Node 26.15.0 and the frontend
+  build base `node:24.24.0-alpine`, plus Blockscout frontend v2.13.1 (published
+  2026-11-30, not assessed). Newer lines not taken: Python 3.15 (BENS) and Kind
+  node v1.37.0. Besu moved to 26.11.2 on 2026-11-24, skipping 26.11.1, whose
+  only change 26.11.2 carries, and PostgreSQL moved to 18.7 the same day. The NB
+  UI nginx base pin stays on
   1.30.6: Docker Hub, where the pin points, has published no newer
   `nginxinc/nginx-unprivileged` image in the 1.30 line since 2026-10-19, and the
   NB UI build upgrades nginx on top of it (next item). The same publisher's
@@ -618,6 +621,43 @@
   digests); the pins are unchanged. For `node`, a check on 2026-11-24 showed a
   rebuild under the same tag (same Node version, all image layers new, the
   pinned digest still served). The other moves were not examined.
+- Assessment of the security releases of 2026-12-08 and 2026-12-09 (read from
+  the publishers' release notes and advisories and from this repository's
+  files; nothing was run, and no pin was changed).
+  - **Node.js 26.15.0, 24.24.0 and 22.24.0** (2026-12-09) fix 17 listed issues
+    (four rated high, twelve medium, one low). None applies to how the sandbox
+    uses Node.js: they concern HTTP/2 servers, TLS servers with client
+    certificates or SNI contexts, TLS clients that pass a bracketed IPv6 address
+    or a per-request identity check, HTTPS servers that refuse clients with
+    `socket.destroy()`, PEM public-key parsing, proxy settings, and the
+    permission model. The NB Bond API and the Blockscout frontend serve plain
+    HTTP and use none of these; the NB UI runs Node.js only at build time. The
+    release also updates llhttp (which parses every inbound HTTP request),
+    OpenSSL, undici and zstd, and the announcement gives no details for those,
+    so they are the reason to move the pins even though no listed issue applies.
+    The Docker Hub images `node:26.15.0` and `node:24.24.0-alpine` were
+    published on 2026-12-09. The pins stay on `node:26.13.1`
+    (`common/node-version.env`) and `node:24.22.3-alpine`
+    (`services/blockscout/build-images.sh`) until a pin change is made; moving
+    them also needs the index digests, the register rows above and a rebuild of
+    the NB Bond API, NB UI and Blockscout frontend images.
+  - **Registry 3.1.3 and 3.1.4** (2026-12-03 and 2026-12-08) fix four high-rated
+    issues. Two concern pull-through cache mode (forged token realms, requests
+    to internal addresses), which the sandbox registry does not use. The
+    others are unauthenticated resource exhaustion: request-body parsing before
+    authentication, which runs only on a registry with authentication enabled
+    and is reachable on this one only through the anonymous upload route, and
+    missing header-read timeouts. The sandbox registry has no authentication,
+    listens on the host loopback address and on the Kind network only, and
+    already accepts anonymous pushes, so the issues add little exposure here.
+    Moving the pin to 3.1.4 stays a routine update, and it recreates the
+    registry container (see above).
+  - **NGINX Gateway Fabric 2.9.2** (2026-12-09) fixes five CVEs in
+    configuration handling: regular-expression path matches, request mirrors,
+    authentication filters, `NginxProxy` patches and the agent connection
+    identifier. The sandbox routes use `PathPrefix` matches only, define no
+    mirrors, authentication filters or `NginxProxy` patches, and run one
+    Gateway, so none applies. The pin stays on 2.9.1.
 - The NB UI image upgrades packages on top of its pinned base (since
   2026-11-30). `services/nb-ui/Dockerfile` installs nginx 1.30.8 and the four
   nginx modules the base ships from nginx.org's Alpine repository at exact
