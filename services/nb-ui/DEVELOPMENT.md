@@ -213,7 +213,7 @@ to the pod's Service like any other backend.
   `common/node-version.env` runs `npm ci && npm run build`; the result is
   COPYed into the `nginxinc/nginx-unprivileged` Alpine runtime image, whose
   tag is pinned in `common/images.yaml` under `nb_ui.nginx`.
-- On top of that base, the runtime stage installs nginx 1.30.8 (and the base's
+- On top of that base, the runtime stage installs nginx 1.30.9 (and the base's
   four nginx modules) from nginx.org's Alpine repository at exact versions,
   checked against the nginx.org signing key in the base, and raises the Alpine
   packages with security fixes to minimum versions. It then removes the
