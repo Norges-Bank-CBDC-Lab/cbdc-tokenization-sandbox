@@ -91,6 +91,18 @@
   broker-less issuance orders, and a decision on whether repeated unknown
   failures should evict the maker.
 
+## Clusters created before 2026-12-14 publish ports on all interfaces
+- Host ports 80 and 8545 bind `127.0.0.1` since 2026-12-14, and Kind fixes the
+  binding when it creates the node. An older cluster keeps `0.0.0.0` until
+  `./sandbox.sh delete` and `./sandbox.sh start`, which discards the local
+  chain, explorer and API data. Stop it, or keep it off untrusted networks,
+  until then.
+- The loopback binding does not narrow what answers on 8545: the routed Besu
+  node enables the `ADMIN`, `DEBUG`, `TRACE` and `TXPOOL` APIs with any host
+  name and CORS origin allowed, so a web page open in a browser on the same
+  machine may reach it. Narrowing that list is not done; which methods the
+  explorer and the scripts need has not been checked.
+
 ## Sandbox must be stopped before Docker quits or the host reboots
 - If Docker Desktop quits, or the host reboots, while the sandbox runs, Docker
   gives the Kind node container its default 10 seconds and then kills it. Pods
