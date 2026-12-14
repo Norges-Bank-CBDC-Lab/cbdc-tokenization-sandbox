@@ -813,6 +813,15 @@
   expected duplicate tree, and `npm ls` reports it clean. It collapses when those
   packages support Babel 8; then the root dev dependency can go.
 
+## Two dependency updates are held back because they add packages
+- `vite` 8.4.x (nb-ui) adds an optional Windows-only package,
+  `napi-windows-process-start-time`, that is not in the tree. `vite` stays on
+  8.3.8. No advisory is open against it (checked 2026-12-14).
+- `@babel/core` 8.1.5 (nb-bond-api tests and lint) adds
+  `@types/convert-source-map`, also not in the tree. It stays on 8.1.2. The
+  update carries no security fix.
+- Both wait for a decision on the new package. Dependabot keeps proposing them.
+
 ## Every bond holder must be on the WNOK allowlist or the whole coupon payment reverts
 - `BondManager.payCoupon` settles every holder in one transaction and does not
   catch cash-leg failures. A single holder that is not on the WNOK allowlist
