@@ -650,9 +650,11 @@
     from 2026-12-02 are all fixed only in tar 8.0.0 and later, which npm does
     not bundle yet. Debian 13 still has no fix for the open Linux-PAM issues,
     and its glibc security update (2.41-12+deb13u6) is not in the base image
-    yet. Moving the runtime stage to a slim base, or removing npm from it, is
-    not done; removing files in a later layer does not take them out of the
-    base layers that a scanner reads.
+    yet. The NB Bond API runtime stage removes npm (2026-12-14), so the
+    running container does not hold it or its bundled packages. Removing files
+    in a later layer does not take them out of the base layers, so a scanner
+    that reads every layer can still report them. Moving the runtime stage to a
+    slim base is not done.
   - **Registry 3.1.3 and 3.1.4** (2026-12-03 and 2026-12-08) fix four high-rated
     issues. Two concern pull-through cache mode (forged token realms, requests
     to internal addresses), which the sandbox registry does not use. The
