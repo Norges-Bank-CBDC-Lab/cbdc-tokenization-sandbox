@@ -737,8 +737,8 @@
   request but list no required checks, so `validate-image-pins`, like the other
   validate jobs, blocks a merge only because a reviewer reads its result.
   Making it required is a repository setting, not a code change.
-- Not pinned by digest: GitHub Actions (major-version tags that Dependabot
-  tracks, except the two that are pinned by commit); the optional local tools
+- GitHub Actions are pinned by commit, with the release in a comment that
+  Dependabot keeps up to date. Not pinned by digest: the optional local tools
   `contracts/slither.sh` (`trailofbits/eth-security-toolbox:latest`, amd64-only)
   and `services/blockscout/bens-microservice/regen-openapi.sh`
   (`openapitools/openapi-generator-cli`, no tag); and the system images inside
