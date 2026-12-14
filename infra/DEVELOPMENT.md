@@ -224,6 +224,11 @@ without authentication for local development:
 Treat the infra layer as local-only. Do not expose it outside a trusted local
 development environment.
 
+Host ports 80 and 8545 bind `127.0.0.1` (`listenAddress` in
+`infra/cluster/cluster-config.yaml`). An existing cluster keeps the binding it
+was created with; `docker ps` shows it. For access from another machine, prefer
+an SSH tunnel to these ports over publishing them on all interfaces.
+
 Besu WebSocket (`ws://...:8546`) is not exposed through the gateway:
 `infra/gateway/templates/gateway.yaml` defines no listener for port
 8546 (the in-cluster Besu Service still serves it). If WebSocket access

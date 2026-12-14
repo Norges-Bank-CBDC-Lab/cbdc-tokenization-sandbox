@@ -194,6 +194,15 @@ If the script does not update your hosts file, add these entries manually:
 Use `/etc/hosts` on Linux/macOS or
 `C:\Windows\System32\drivers\etc\hosts` on Windows.
 
+The sandbox publishes its ports 80 and 8545 on the loopback address only, so
+other machines on your network cannot reach it. The setting is fixed when the
+cluster is created: a cluster created earlier keeps publishing on all
+interfaces until `./sandbox.sh delete` and `./sandbox.sh start`, which also
+discards the local chain, explorer and API data. To publish on all interfaces
+on purpose, set `listenAddress: "0.0.0.0"` for both ports in
+`infra/cluster/cluster-config.yaml` before creating the cluster, and note that
+the services behind them have no authentication.
+
 ## Sandbox Commands
 
 | Command | Purpose |

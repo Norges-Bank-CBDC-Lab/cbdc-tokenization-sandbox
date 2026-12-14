@@ -21,6 +21,7 @@ import helmet from 'helmet';
 import { Interface, keccak256, toUtf8Bytes } from 'ethers';
 
 import { resetProjectionAndRestart, restartIngestionLoop } from './admin';
+import { createProxiedClientKeyGenerator } from './client-address';
 import { authMiddleware, authMode, operatorRoles, recognizedRoles, requireAnyRole } from './auth';
 import {
   composeAllAuctions,
@@ -137,6 +138,10 @@ import { MutationAcceptedError, type MutationResource } from './application-erro
 export interface AppDependencies {
   historyDb?: IngestionDatabase;
   biddersDb?: IngestionDatabase;
+  /** Overrides TRUST_PROXY_HOPS. */
+  trustProxyHops?: number;
+  /** Requests allowed per client per minute (default 300). */
+  rateLimitPerMinute?: number;
 }
 
 /** Construct the HTTP application without binding a port or starting ingestion. */
@@ -148,6 +153,11 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
     .filter((s) => s.length > 0);
 
   const app = express();
+  // Behind reverse proxies every request arrives from the proxy's address, so
+  // all clients would share one rate-limit bucket. Trust exactly that many hops
+  // (never `true`, which lets a client forge its address). Left unset at 0.
+  const trustProxyHops = dependencies.trustProxyHops ?? envVariables.TRUST_PROXY_HOPS;
+  if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
   app.use(express.json());
   app.use(helmet());
   app.use(
@@ -160,16 +170,19 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
     }),
   );
 
-  // Global rate limit. Generous enough for the operator UI's polling
+  // Global rate limit, per client address. Generous enough for the operator UI's polling
   // cadence (every few seconds) but bounded — guards against runaway
   // clients and satisfies the CodeQL `js/missing-rate-limiting` check
   // on the auth-gated routes mounted below.
   app.use(
     rateLimit({
       windowMs: 60 * 1000,
-      limit: 300,
+      limit: dependencies.rateLimitPerMinute ?? 300,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
+      // The library's own key (and its configuration checks) stays in place
+      // unless proxies are trusted.
+      ...(trustProxyHops > 0 && { keyGenerator: createProxiedClientKeyGenerator() }),
     }),
   );
 

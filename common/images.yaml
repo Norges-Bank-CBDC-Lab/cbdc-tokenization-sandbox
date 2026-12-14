@@ -58,7 +58,7 @@ blockscout:
   backend: ghcr.io/blockscout/blockscout:v12.1.0
   frontend: ghcr.io/blockscout/frontend:v2.13.0
   db: postgres:18.7@sha256:eece53c7c4410fb9c6556a19b8e0f2d61708a5893e2aa0a1e3c716661374ab18
-  bens: python:3.14.10@sha256:e5de6bc932256f8138c2353023dc4fd24d010d72f6b5cb06be126f0a4cd53784
+  bens: python:3.14.11@sha256:6e0ded1be251c2867fe9707635a10ba2ea53a32b34f54a5dbb5abfd173309803
   # Smart-contract verification microservice. Modern Blockscout delegates
   # source compilation / bytecode matching to this standalone service; the
   # backend (v10 and later) does not verify in-process. GPL-3.0, same as the
@@ -79,7 +79,7 @@ nb_ui:
 # these two from ghcr.io itself: registry-sync does not copy them into the
 # local registry.
 nginx_gateway_fabric:
-  controller: ghcr.io/nginx/nginx-gateway-fabric:2.9.1@sha256:7b4f9e1251d86c1d7c3633429f5d5a240ce697c560144357edb432ff743e702d
-  data_plane: ghcr.io/nginx/nginx-gateway-fabric/nginx:2.9.1@sha256:ae4d54941cb6368eddb7e9500604d6ce0b4797f4d1c5e131051fcb53ebdde205
+  controller: ghcr.io/nginx/nginx-gateway-fabric:2.9.2@sha256:f877c4b0d6316a001cf8e204300e56aa1d8b5ff718f118c589e0cd7a551cfd8d
+  data_plane: ghcr.io/nginx/nginx-gateway-fabric/nginx:2.9.2@sha256:e9b59a26f1aabc542ab363f4142911f0a631f20d53fbf385f78fcee636cdb389
 
-local_registry: registry:3.1.2@sha256:d4032d4cc323c1731c707931ecada07a53076eac38e3b61ae57533f170f2c6c3
+local_registry: registry:3.1.4@sha256:478f5cb50b0be69cec368703677c25cfc92f69b47dc35ad0d79f797f461f00d2

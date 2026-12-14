@@ -12,3 +12,8 @@ updates:
   directory: "/"
   schedule:
     interval: "weekly"
+# The BENS microservice is Python, outside the npm workspaces.
+- package-ecosystem: "pip"
+  directory: "/services/blockscout/bens-microservice"
+  schedule:
+    interval: "weekly"
