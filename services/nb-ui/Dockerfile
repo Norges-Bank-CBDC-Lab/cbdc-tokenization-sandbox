@@ -41,7 +41,7 @@ RUN npm run build -w nb-ui
 # Serve the bundle.
 FROM ${NB_UI_NGINX_IMAGE}
 
-# nginx 1.30.8 on top of the pinned 1.30.6 base, because upstream has published
+# nginx 1.30.9 on top of the pinned 1.30.6 base, because upstream has published
 # no newer image in the 1.30 line. nginx and the modules the base ships come
 # from nginx.org's Alpine repository at exact versions; apk checks them against
 # nginx.org's signing key, which the base image carries in /etc/apk/keys (the
@@ -51,18 +51,18 @@ FROM ${NB_UI_NGINX_IMAGE}
 # root). Minimums, not exact pins: a stable Alpine branch keeps only the newest
 # build of a package. The build fails if a version is not available, and it
 # needs network access unless Docker already caches this layer.
-# Drop this whole step when the pinned base ships nginx 1.30.8 or later and
+# Drop this whole step when the pinned base ships nginx 1.30.9 or later and
 # these package versions.
 USER root
 RUN set -eu; \
     echo "ff7cf138acc09f2a5029300ab713fe6a1440605fca72e2bab76a4da9206fec87  /etc/apk/keys/nginx_signing.rsa.pub" | sha256sum -c -; \
     apk add --no-cache \
         --repository "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" \
-        "nginx=1.30.8-r1" \
-        "nginx-module-geoip=1.30.8-r1" \
-        "nginx-module-image-filter=1.30.8-r1" \
-        "nginx-module-njs=1.30.8.1.0.2-r1" \
-        "nginx-module-xslt=1.30.8-r1" \
+        "nginx=1.30.9-r1" \
+        "nginx-module-geoip=1.30.9-r1" \
+        "nginx-module-image-filter=1.30.9-r1" \
+        "nginx-module-njs=1.30.9.1.0.2-r1" \
+        "nginx-module-xslt=1.30.9-r1" \
         "brotli-libs>=1.2.1-r0" \
         "ca-certificates>=20261020-r0" \
         "ca-certificates-bundle>=20261020-r0" \
@@ -83,7 +83,7 @@ RUN set -eu; \
     rm -f /etc/nginx/nginx.conf.apk-new /etc/nginx/conf.d/default.conf.apk-new; \
     chown -R 101:0 /etc/nginx; \
     chmod -R g+w /etc/nginx
-ENV NGINX_VERSION=1.30.8
+ENV NGINX_VERSION=1.30.9
 USER 101
 
 COPY --from=builder /app/services/nb-ui/dist /usr/share/nginx/html

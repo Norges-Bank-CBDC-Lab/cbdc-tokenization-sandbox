@@ -53,12 +53,12 @@ NB_UI_NGINX_BASEIMAGE=nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed46
 # reference NB_UI_BASEIMAGE expecting the nginx runtime base.
 NB_UI_BASEIMAGE=$NB_UI_NGINX_BASEIMAGE
 
-NGF_CONTROLLER_BASEIMAGE=ghcr.io/nginx/nginx-gateway-fabric:2.9.1@sha256:7b4f9e1251d86c1d7c3633429f5d5a240ce697c560144357edb432ff743e702d
-NGF_DATA_PLANE_BASEIMAGE=ghcr.io/nginx/nginx-gateway-fabric/nginx:2.9.1@sha256:ae4d54941cb6368eddb7e9500604d6ce0b4797f4d1c5e131051fcb53ebdde205
+NGF_CONTROLLER_BASEIMAGE=ghcr.io/nginx/nginx-gateway-fabric:2.9.2@sha256:f877c4b0d6316a001cf8e204300e56aa1d8b5ff718f118c589e0cd7a551cfd8d
+NGF_DATA_PLANE_BASEIMAGE=ghcr.io/nginx/nginx-gateway-fabric/nginx:2.9.2@sha256:e9b59a26f1aabc542ab363f4142911f0a631f20d53fbf385f78fcee636cdb389
 
 KIND_REGISTRY_NAME=kind-registry
 KIND_REGISTRY_PORT=5001
-KIND_REGISTRY_IMAGE=registry:3.1.2@sha256:d4032d4cc323c1731c707931ecada07a53076eac38e3b61ae57533f170f2c6c3
+KIND_REGISTRY_IMAGE=registry:3.1.4@sha256:478f5cb50b0be69cec368703677c25cfc92f69b47dc35ad0d79f797f461f00d2
 KIND_REGISTRY_ENDPOINT="http://localhost:${KIND_REGISTRY_PORT}"
 # Manifest types the presence and digest probes accept. The sandbox pushes
 # OCI manifests and indexes (containerd image store), so a Docker-v2-only
@@ -1249,7 +1249,7 @@ function getBlockscoutChartVersion() {
 }
 
 function getNginxGatewayFabricVersion() {
-    getVersionValue "charts.nginx_gateway_fabric" "2.9.1"
+    getVersionValue "charts.nginx_gateway_fabric" "2.9.2"
 }
 
 function getNginxGatewayFabricControllerImage() {
