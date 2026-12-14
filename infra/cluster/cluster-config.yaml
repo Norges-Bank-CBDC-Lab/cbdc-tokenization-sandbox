@@ -19,12 +19,20 @@ nodes:
     # *.cbdc-sandbox.local hostnames, 8545 for Besu JSON-RPC). On a local
     # port conflict, free the port on the host — remapping here breaks
     # those consumers, which do not discover ports dynamically.
+    #
+    # Both ports bind the loopback address only: the services behind them are
+    # unauthenticated (Besu JSON-RPC includes admin, debug and trace methods),
+    # so other hosts on the network must not reach them. To publish them on all
+    # interfaces anyway, set listenAddress to "0.0.0.0". A change here applies
+    # when the cluster is next created.
     extraPortMappings:
       - containerPort: 31437
         hostPort: 80
+        listenAddress: "127.0.0.1"
         protocol: TCP
       - containerPort: 31439
         hostPort: 8545
+        listenAddress: "127.0.0.1"
         protocol: TCP
     extraMounts:
     # `hostPath` is resolved from the directory where `kind create cluster`

@@ -17,7 +17,7 @@ Far" and confirm the D4 timeout default.
 | 2 — Honest readiness waits (slice B) | Not started | | |
 | 3 — CLI handling and side-effect scope (slices C1, C2) | Not started | | |
 | 4 — Bid-tool install (slice D) | Not started | | |
-| 5 — Loopback-only host ports (slice E) | Waiting on approval (D5) | | |
+| 5 — Loopback-only host ports (slice E) | Config and docs done (D5 approved 2026-12-14); cluster not recreated, bindings not observed | | |
 | 6 — Registry and image lifecycle (slice F) | Not started | | |
 | 7 — Pin tool images (slice G) | Not started | | |
 | 8 — Makefile and script consolidation (slice H, optional H2) | Waiting on D6 (and D7 for H2) | | |
@@ -82,7 +82,8 @@ None yet. The review findings were corrected while planning, as follows:
 
 - D1 (deploy-flag defaults) — sandbox operator; blocks Phase 1.
 - D4 (timeout default) — Phase 0 timing, then operator confirmation; blocks Phase 2.
-- D5 (loopback binding, cluster recreate) — sandbox operator; blocks Phase 5.
+- D5: loopback binding approved 2026-12-14. Phase 5 step 3 and its verification stop wait for the
+  next cluster recreate, which the operator decides.
 - D6 (Makefile `infra-*` targets) and D7 (shared skeleton) — sandbox operator; block Phase 8 and
   H2.
 - D8–D10 (new CI workflow, hygiene and link-check extensions, `shellcheck` double confirmation,

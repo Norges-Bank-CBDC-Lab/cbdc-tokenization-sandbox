@@ -388,6 +388,9 @@ local development, including:
 - NB UI (no sign-in chrome when UI `runtimeConfig.authMode=none`, which is the
   default and is published to browser `AUTH_MODE`)
 
+The gateway's host ports (80 and 8545) bind the loopback address when the
+cluster is created, because the services behind them have no authentication.
+
 Treat the entire environment as trusted-local only. Do not reuse keys,
 credentials, or example values outside local development.
 
