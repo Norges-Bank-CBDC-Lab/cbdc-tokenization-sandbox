@@ -43,6 +43,33 @@ describe('createApp', () => {
     expect(document.info.version).toBe('1.0.0');
   });
 
+  // The values come from helmet's defaults. A helmet update that changes one of
+  // them fails here instead of passing unnoticed.
+  it('sends the security response headers', async () => {
+    const response = await fetch(`${baseUrl}/v1/openapi.json`);
+    const expected = {
+      'content-security-policy':
+        "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';" +
+        "frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';" +
+        "script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests",
+      'cross-origin-opener-policy': 'same-origin',
+      'cross-origin-resource-policy': 'same-origin',
+      'origin-agent-cluster': '?1',
+      'referrer-policy': 'no-referrer',
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
+      'x-content-type-options': 'nosniff',
+      'x-dns-prefetch-control': 'off',
+      'x-download-options': 'noopen',
+      'x-frame-options': 'SAMEORIGIN',
+      'x-permitted-cross-domain-policies': 'none',
+      'x-xss-protection': '0',
+    };
+    for (const [name, value] of Object.entries(expected)) {
+      expect([name, response.headers.get(name)]).toEqual([name, value]);
+    }
+    expect(response.headers.has('x-powered-by')).toBe(false);
+  });
+
   it('applies boundary validation before feature orchestration', async () => {
     const response = await fetch(`${baseUrl}/v1/auctions/not-a-bytes32`);
     expect(response.status).toBe(400);
