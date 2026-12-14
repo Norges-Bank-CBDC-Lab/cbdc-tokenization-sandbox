@@ -168,8 +168,9 @@
 
 - [Upstream issue 6196](https://github.com/nginx/nginx-gateway-fabric/issues/6196)
   describes the same stale status and was open on 2026-11-30. It was seen once
-  here, so it may not happen on every upgrade. The sandbox scripts do not read
-  this condition. Check it with
+  here, so it may not happen on every upgrade. The in-place upgrade to 2.9.2
+  (v0.15.0) has not been run, so the same status may appear there. The sandbox
+  scripts do not read this condition. Check it with
   `kubectl --context kind-cluster-cbdc-monoledger -n nginx-gateway get gateway gateway -o yaml`.
 
 ## Gateway API 1.7.0 CRDs block a downgrade
@@ -256,6 +257,8 @@
   sandbox hostname is refused by the library), and `jose` verified locally
   signed tokens with issuer and audience checks. A real sign-in, token
   acquisition and an API call carrying that token have not been run.
+- `@azure/msal-browser` 5.31.1 (v0.15.0) was built and unit-tested only; it was
+  not loaded in a browser.
 
 ## Closed and finalised auctions cannot be reopened
 - `BondAuction` has no closed→open transition and the NB Bond API has no
@@ -856,9 +859,10 @@
 - `vite` 8.4.x (nb-ui) adds an optional Windows-only package,
   `napi-windows-process-start-time`, that is not in the tree. `vite` stays on
   8.3.8. No advisory is open against it (checked 2026-12-14).
-- `@babel/core` 8.1.5 (nb-bond-api tests and lint) adds
-  `@types/convert-source-map`, also not in the tree. It stays on 8.1.2. The
-  update carries no security fix.
+- `@babel/core` 8.1.5 and later (nb-bond-api tests and lint; 8.1.7 is the
+  release proposed on 2026-12-14) adds `@types/convert-source-map`, also not in
+  the tree. It stays on 8.1.2. No advisory is open against it (checked
+  2026-12-14).
 - Both wait for a decision on the new package. Dependabot keeps proposing them.
 
 ## Every bond holder must be on the WNOK allowlist or the whole coupon payment reverts

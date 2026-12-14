@@ -1,8 +1,8 @@
 # Sandbox scripts and CI hardening — Progress
 
 **Plan:** [`plan.md`](plan.md)
-**Last updated:** 2026-09-28 — plan drafted from the 2026-09-28 repo review; findings re-verified against the code
-**Current phase:** Not started
+**Last updated:** 2026-12-14 — the loopback binding of Phase 5 (config and docs) shipped in v0.15.0
+**Current phase:** Not started, apart from the part of Phase 5 noted in the phase log
 **Next action:** Operator decides D1 (deploy-flag defaults). Then run Phase 0 steps 1, 2, 4,
 and 6: port bindings, a timed resume of the stopped sandbox, `make bid-tools-install` in a
 disposable worktree, and the CLI matrix from code reading. Record the results under "Verified So
@@ -17,7 +17,7 @@ Far" and confirm the D4 timeout default.
 | 2 — Honest readiness waits (slice B) | Not started | | |
 | 3 — CLI handling and side-effect scope (slices C1, C2) | Not started | | |
 | 4 — Bid-tool install (slice D) | Not started | | |
-| 5 — Loopback-only host ports (slice E) | Config and docs done (D5 approved 2026-12-14); cluster not recreated, bindings not observed | | |
+| 5 — Loopback-only host ports (slice E) | Config and docs done (D5 approved 2026-12-14); cluster not recreated, bindings not observed | Checks only, no cluster run | #434 |
 | 6 — Registry and image lifecycle (slice F) | Not started | | |
 | 7 — Pin tool images (slice G) | Not started | | |
 | 8 — Makefile and script consolidation (slice H, optional H2) | Waiting on D6 (and D7 for H2) | | |
@@ -92,9 +92,9 @@ None yet. The review findings were corrected while planning, as follows:
 
 ## Follow-ups Found Along the Way
 
-- Dependabot has no `pip` entry for `services/blockscout/bens-microservice/requirements.txt` and
-  no `docker` entry for Dockerfile bases — `.github/dependabot.yml` — optional, separate PR if
-  wanted.
+- Dependabot has no `docker` entry for Dockerfile bases — `.github/dependabot.yml` — optional,
+  separate PR if wanted. (The `pip` entry for
+  `services/blockscout/bens-microservice/requirements.txt` was added on 2026-12-14, #436.)
 - `cast wallet address/public-key --private-key` in `deployBesu` puts the Besu fixture keys on
   argv — `common/helpers.sh:1493-1496` — same trade-off as D11; accept for local fixture keys.
 - `syncImagesToRegistry` does not pre-warm the NGINX Gateway Fabric images (pulled by the chart
@@ -105,5 +105,5 @@ None yet. The review findings were corrected while planning, as follows:
 
 ## Session Handoff
 
-The plan is drafted only. No code changed. The sandbox was left running as found. Nothing is
-half-done.
+Apart from the loopback binding (#434, 2026-12-14), the plan is drafted only. The binding takes
+effect when the cluster is next created; its verification waits for that.
