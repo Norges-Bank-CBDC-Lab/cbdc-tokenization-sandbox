@@ -47,7 +47,7 @@
 |---|---|---|---|---|---|---|---|---|
 | `kindest/node:v1.36.4` | Kind node (containerd, kubelet) | AAA Certificate Services; emSign ECC Root CA - G3 | Debian 13 ca-certificates 20250419 (the fixed build is 20250419+deb13u1); containerd 2.3.4 | yes: containerd pulls images that are not in the local registry | none yet (v1.36.4 is still the newest 1.36 node image, the pinned digest is unchanged, and Kind v0.33.0 is the newest Kind release; needs a node image built on the fixed Debian ca-certificates) | open | 2026-11-11, bundle read in image | sandbox |
 | `ghcr.io/blockscout/smart-contract-verifier:v1.11.2` | Contract verifier | none | Ubuntu 24.04 ca-certificates 20260816ubuntu0.24.04.2, used through OpenSSL | yes: downloads Solidity compilers from `binaries.soliditylang.org` | v1.11.1 (published 2026-10-28; v1.11.0 held "emSign ECC Root CA - G3" on Ubuntu ca-certificates 20260601~24.04.1); v1.11.2 (published 2026-11-09) keeps the clean bundle | fixed (adopted v0.13.0, 2026-10-29) | 2026-11-09, bundle read in image | sandbox |
-| `ghcr.io/blockscout/blockscout:v12.1.0` | Explorer backend (source-built; the build upgrades the Alpine CA packages and pins three exact Hex lock entries: cowboy, cowlib and jose) | none (castore 1.0.22, certifi 2.18.0 and the Alpine bundle hold 118 certificates each; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | app bundle: castore 1.0.22 and certifi 2.18.0 (hackney 4.10.2); Alpine ca-certificates 20261020-r0 (the hexpm base for Alpine 3.24.3 already ships it; `build-images.sh` still upgrades the packages, so a newer Alpine build is taken) | yes: token metadata fetches can leave the cluster (market data is disabled) | none needed: v12.1.0 locks certifi 2.18.0 and hackney 4.10.2 itself (v12.0.4 locked certifi 2.17.0, so earlier recipes swapped those in) | fixed (adopted on development, 2026-12-02) | 2026-12-02, all three stores read in the running pod by openssl; 118 certificates each, one emSign root (G1) | sandbox |
+| `ghcr.io/blockscout/blockscout:v12.1.0` | Explorer backend (source-built; the build upgrades the Alpine CA packages and pins three exact Hex lock entries: cowboy, cowlib and jose) | none (castore 1.0.22, certifi 2.18.0 and the Alpine bundle hold 118 certificates each; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | app bundle: castore 1.0.22 and certifi 2.18.0 (hackney 4.10.2); Alpine ca-certificates 20261020-r0 (the hexpm base for Alpine 3.24.4 already ships it; `build-images.sh` still upgrades the packages, so a newer Alpine build is taken) | yes: token metadata fetches can leave the cluster (market data is disabled) | none needed: v12.1.0 locks certifi 2.18.0 and hackney 4.10.2 itself (v12.0.4 locked certifi 2.17.0, so earlier recipes swapped those in) | fixed (adopted on development, 2026-12-02) | 2026-12-14, all three stores read by openssl in a local build of v12.1.0 on Erlang/OTP 29.2 (Alpine 3.24.4 base): 118 certificates each, none distrusted. 2026-12-02, the same count in the running pod | sandbox |
 | `ghcr.io/blockscout/frontend:v2.13.0` | Explorer frontend (source-built with the Next.js 16.4.3 that upstream's lockfile carries, on Node 24.24.0; see the Blockscout source-build item below) | emSign ECC Root CA - G3 (embedded in the `@next/swc-linux-arm64-musl` binary under `/app/deploy/tools/sitemap-generator` only; Node's built-in roots and the OS bundle are clean) | app bundle: Node 24.24.0 built-in roots (118 certificates); Alpine ca-certificates-bundle 20261020-r0; the `@next/swc` 16.4.3 binary carries its own root list (the same package version as before) | no: in-cluster backend only; the SWC binary is not loaded at runtime (the `next-server` process maps only `node_datachannel.node`, and the startup sitemap tool maps no native module) | none yet (the `@next/swc` 16.4.6 binary, the newest, embeds the root as well) | open | 2026-12-10, Node roots (118) and OS bundle (118) re-read in a local build of v2.13.0 on Node 24.24.0 (neither distrusted root present; the root is still in the `@next/swc-linux-arm64-musl` 16.4.3 binary under the sitemap generator only); 2026-11-18, Node roots (118) and OS bundle (118) re-read in the built v2.13.0 image on Node 24.22.3 (neither distrusted root present); the full certificate of "emSign ECC Root CA - G3" is present in the `@next/swc-linux-arm64-musl` 16.4.3 binary under the sitemap generator and nowhere else, unchanged from the v2.12.1 image | sandbox |
 | NGINX Gateway Fabric `2.9.1` (control plane and nginx data plane) | Gateway controller and proxy | none | Control plane: distroless Debian bundle (148 certificates; "emSign ECC Root CA - C3", "emSign Root CA - C1" and "emSign Root CA - G1" are present and are not distrusted) with Go 1.27.4. nginx image: Alpine 3.24.4 ca-certificates 20261020-r0 (118 certificates) | no: Kubernetes API and in-cluster upstreams only | v2.8.1 (published 2026-11-03; v2.8.0 held "AAA Certificate Services" in the control plane and "emSign ECC Root CA - G3" in the nginx image) | fixed (adopted v0.14.1, 2026-11-11; pin moved to 2.9.1, 2026-11-30) | 2026-11-30, bundle read in both images | sandbox |
 | `nginxinc/nginx-unprivileged:1.30.6-alpine`, as built into the NB UI image | NB UI runtime | none in the built image (the pinned base alone still holds emSign ECC Root CA - G3 in Alpine ca-certificates 20260909-r0) | Alpine ca-certificates 20261020-r0, upgraded by the NB UI build (118 certificates; the only emSign root left is "emSign Root CA - G1", which is not distrusted) | no: inbound only (serves static files) | the NB UI build upgrades the CA packages; Docker Hub has published no newer 1.30 base image since 2026-10-19 (see the pin state below) | fixed (NB UI build, 2026-11-30) | 2026-11-30, bundle read in the built image and in the base | sandbox |
@@ -461,7 +461,7 @@
   and stops if their text is not found exactly as expected: the backend's
   runtime stage installs with `apk add --upgrade ... ca-certificates
   ca-certificates-bundle`, so the Alpine bundle matches what Alpine 3.24
-  publishes (the hexpm base for Alpine 3.24.3 already carries 20261020-r0, so the
+  publishes (the hexpm base for Alpine 3.24.4 already carries 20261020-r0, so the
   step is a no-op today and keeps the bundle current if Alpine publishes a newer
   one); the backend's deps
   stage swaps three exact, checksummed `mix.lock` entries (cowboy 2.21.0,
@@ -509,14 +509,15 @@
   constraints); upstream's v12.1.0 lock itself clears the hackney, ssl_verify_fun
   and phoenix_html ones. After `build-images.sh` builds the backend it lists what
   is left with `mix hex.audit`; the listing is informational and never fails the
-  build. What remains for v12.1.0 (25 advisories in 13 packages, read from the
-  build on 2026-12-02):
+  build. What remains for v12.1.0 (38 advisories in 17 packages, read from the
+  build on 2026-12-14):
   - Waiting on upstream: ecto 3.13.6 (high; fixed in 3.14.3, which needs
     decimal 3, while upstream constrains decimal to `~> 2.0` and its `number`
     dependency allows only decimal 1 or 2), decimal 2.4.1 (two medium; fixed in
     3.x), plug_crypto 1.2.5 (medium; fixed in 2.2.1, which needs a newer Phoenix
-    than upstream's exact 1.6.17 pin), and phoenix 1.6.17 (two high; fixed in
-    1.6.18, but upstream pins 1.6.17 exactly).
+    than upstream's exact 1.6.17 pin), and phoenix 1.6.17 (three high; two fixed
+    in 1.6.18 and one, memory use when decoding socket messages, published
+    2026-12-10 and fixed in 1.6.19, but upstream pins 1.6.17 exactly).
   - Published 2026-11-17 to 2026-11-24, after the v12.0.4 adoption, and present
     in the v12.0.4 lock as well: db_connection 2.10.2 (high; fixed in 2.10.3),
     ex_aws 2.7.0 (four: two high, two medium; fixed in 2.8.0) and ex_aws_s3 2.5.9
@@ -527,6 +528,14 @@
     upload, and the sandbox values configure no S3 or AWS setting. These are not
     pinned here: each would be a new pin outside this recipe's scope, and the next
     upstream release is likely to carry some of them.
+  - Published 2026-12-07 to 2026-12-12 and not pinned here: mint 1.11.0 (six,
+    among them one critical and one high; fixed in 1.12.0), hpax 1.1.0 (three
+    medium; fixed in 1.1.1), nimble_csv 1.3.0 (high; fixed in 1.3.1),
+    phoenix_live_view 1.2.13 (a second one; fixed in 1.2.16) and absinthe_relay
+    1.6.0 (high; fixed only in 2.0.0). The critical mint one needs an
+    end-entity certificate in the trust store, and the image's stores hold
+    public CA roots only. Whether upstream's version constraints allow the other
+    fixed versions has not been checked.
   - No fixed version exists: cloak 1.1.4 (high) and cloak_ecto 1.3.0 (medium).
     Only the explorer's account features use them, and the sandbox does not
     configure those.
@@ -541,7 +550,9 @@
   Alpine image for both backend stages), so a base that moves under its tag is
   not picked up silently: the pin changes only by an edit that moves the hash.
   The pinned digests are the ones the v0.14.3 images were built from (the
-  built images' layers start with exactly those base layers). Both digest pins
+  built images' layers start with exactly those base layers), except where a
+  pin has moved since: the backend stages are on Erlang/OTP 29.2 (Alpine
+  3.24.4) since 2026-12-14, while upstream's Dockerfile names 29.1.2. Both digest pins
   stop the build when upstream's `FROM` lines change, which is the reminder to
   re-read the base on a new Blockscout tag. The `apk add --upgrade` steps inside
   the stages still resolve at build time, by design (they bring the CA bundle
@@ -569,6 +580,14 @@
   harmlessly.
 
 ## Third-party images are pinned by tag and digest
+
+- The Blockscout backend is built on a newer Erlang than upstream names
+  (`backend_base_from` in `build-images.sh`): Erlang/OTP 29.2 (2026-12-09)
+  fixes advisories in TLS, certificate handling, packet parsing, the compiler
+  and the JIT that 29.1.2 has. The backend serves plain HTTP and reaches its
+  in-cluster services without TLS, so the TLS and certificate ones concern only
+  its outbound HTTPS. Drop `backend_base_from` once upstream names 29.2 or
+  later. The backend image needs a rebuild to pick the base up.
 
 - Every third-party image in `common/images.yaml` (Besu, Postgres, the Python
   base of BENS, the smart-contract verifier, the nginx base of the NB UI, the

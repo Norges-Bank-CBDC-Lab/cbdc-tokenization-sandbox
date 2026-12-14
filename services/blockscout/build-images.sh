@@ -84,25 +84,28 @@ mv "$backend_dockerfile.patched" "$backend_dockerfile"
 echo "🔧 Upgrading the Alpine CA packages in the backend runtime stage"
 
 # Upstream names its Elixir/Alpine base by tag only (both stages, builder-deps
-# and runtime), and a tag can be re-pushed. Pin the index digest of the image
-# the released builds were made from, so the build base cannot move without a
-# visible edit here. The digest is the multi-arch index digest, as for
-# SANDBOX_NODE_IMAGE in common/node-version.env. The step stops if upstream's
-# FROM lines are not exactly these two. To bump (a new upstream tag names a new
-# base): set the tag, read `docker buildx imagetools inspect <tag>` for the
-# index digest, edit both lines below, and run scripts/verification/
-# check-image-pins.py. See docs/KNOWN_ISSUES.md.
-backend_base_tag="hexpm/elixir:1.20.5-erlang-29.1.2-alpine-3.24.3"
-backend_base_pinned="${backend_base_tag}@sha256:d4a56ccb80b8aeedcb7d9d4a56b4b5b229ec684aaea537dfac39cd146fb3aea5"
+# and runtime), and a tag can be re-pushed. Move both stages to the base named
+# here, pinned by tag and index digest, so the build base cannot move without a
+# visible edit. The digest is the multi-arch index digest, as for
+# SANDBOX_NODE_IMAGE in common/node-version.env. The base is newer than the one
+# upstream names: Erlang/OTP 29.2 carries the security fixes of 2026-12-09 that
+# 29.1.2 does not. The step stops if upstream's FROM lines are not exactly the
+# two expected. To bump: set backend_base_tag, read `docker buildx imagetools
+# inspect <tag>` for the index digest, edit both lines below, set
+# backend_base_from to what a new upstream tag names, and run
+# scripts/verification/check-image-pins.py. See docs/KNOWN_ISSUES.md.
+backend_base_from="hexpm/elixir:1.20.5-erlang-29.1.2-alpine-3.24.3"
+backend_base_tag="hexpm/elixir:1.20.5-erlang-29.2-alpine-3.24.4"
+backend_base_pinned="${backend_base_tag}@sha256:39be45edbca6b0428c1a5c17eac16141907cd9530ee9b891ab1bdf93709a3fd4"
 
-if [[ "$(awk -v ref="$backend_base_tag" '$1 == "FROM" && $2 == ref { n++ } END { print n + 0 }' "$backend_dockerfile")" != "2" ]]; then
-    echo "❌ Expected exactly two 'FROM $backend_base_tag' stages in the upstream backend Dockerfile ($backend_tag); review the base pin in $(basename "$0")"
+if [[ "$(awk -v ref="$backend_base_from" '$1 == "FROM" && $2 == ref { n++ } END { print n + 0 }' "$backend_dockerfile")" != "2" ]]; then
+    echo "❌ Expected exactly two 'FROM $backend_base_from' stages in the upstream backend Dockerfile ($backend_tag); review the base pin in $(basename "$0")"
     exit 1
 fi
 
-awk -v ref="$backend_base_tag" -v pinned="$backend_base_pinned" '$1 == "FROM" && $2 == ref { $2 = pinned } { print }' "$backend_dockerfile" > "$backend_dockerfile.patched"
+awk -v ref="$backend_base_from" -v pinned="$backend_base_pinned" '$1 == "FROM" && $2 == ref { $2 = pinned } { print }' "$backend_dockerfile" > "$backend_dockerfile.patched"
 mv "$backend_dockerfile.patched" "$backend_dockerfile"
-echo "🔧 Pinned the backend stages to ${backend_base_pinned}"
+echo "🔧 Moved the backend stages to ${backend_base_pinned}"
 
 # Upstream's lockfile locks cowboy 2.20.0, cowlib 2.21.0 and jose 1.11.12, which
 # have published advisories fixed in cowboy 2.21.0, cowlib 2.22.0 and jose
