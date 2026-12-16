@@ -856,7 +856,7 @@
   including the ESM `@noble/secp256k1`). Babel 8 needs Node `^22.18.0 || >=24.11.0`,
   which the Node 26 pin in `common/node-version.env` satisfies. The two packages
   are coupled: `@babel/preset-env` 8 peer-requires core 8.
-- The root `package.json` pins `@babel/core` 8.1.2 as a dev dependency on purpose.
+- The root `package.json` pins `@babel/core` 8.1.7 as a dev dependency on purpose.
   Without it npm hoists jest's own `@babel/core` 7 to the root, `babel-jest`
   resolves that copy, and the Babel 8 preset would load under core 7. With it,
   `babel-jest` and the workspace share the root core 8. An `overrides` entry on
@@ -868,35 +868,13 @@
   expected duplicate tree, and `npm ls` reports it clean. It collapses when those
   packages support Babel 8; then the root dev dependency can go.
 
-## Two dependency updates are held back because they add packages
-- `vite` 8.4.x (nb-ui) adds an optional Windows-only package,
-  `napi-windows-process-start-time`, that is not in the tree. `vite` stays on
-  8.3.8. No advisory is open against it (checked 2026-12-16).
-- `@babel/core` 8.1.5 and later (nb-bond-api tests and lint; 8.1.7 is the
-  release proposed on 2026-12-14) adds `@types/convert-source-map`, also not in
-  the tree. It stays on 8.1.2. No advisory is open against it (checked
-  2026-12-16).
-- Each waits for a decision on the new package. Dependabot keeps proposing
-  them.
-
 ## Open advisories that have no Dependabot alert (2026-12-16)
-- `semver`
-  ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6),
-  moderate, published 2026-12-15): slow parsing of version ranges. The lockfile
-  holds 6.3.1, 7.8.0 and 7.8.5, all development dependencies, so
-  `npm audit --omit=dev` reports 0. Fixed in 6.3.2 and 7.8.6.
-- `@babel/generator`
-  ([GHSA-3fx7-qvcv-cffr](https://github.com/babel/babel/security-advisories/GHSA-3fx7-qvcv-cffr),
-  high): the nested 7.29.13 copies, all development dependencies, are in range.
-  It concerns minifying untrusted JSX, which the tests and lint do not do. Fixed
-  in 7.29.15.
 - `anyio`
   ([GHSA-g36m-r6gw-cj73](https://github.com/agronholm/anyio/security-advisories/GHSA-g36m-r6gw-cj73),
   high): 4.16.0, the version in the name service image, is in range and no fixed
   release exists. It concerns `run_process` with a path-like command, which the
   name service does not call.
-- Planned follow-up: take the two npm patch releases with the next dependency
-  update, and move `anyio` when a fixed release appears.
+- Planned follow-up: move `anyio` when a fixed release appears.
 
 ## Every bond holder must be on the WNOK allowlist or the whole coupon payment reverts
 - `BondManager.payCoupon` settles every holder in one transaction and does not
