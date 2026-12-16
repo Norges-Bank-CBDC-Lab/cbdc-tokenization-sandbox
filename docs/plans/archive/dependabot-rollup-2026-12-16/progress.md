@@ -9,7 +9,7 @@
 | 1 Evidence | Done (2026-12-16) | `fastapi`, `@babel/core` and `vite` held, see the design |
 | 2 Edits | Done (2026-12-16) | No package name added |
 | 3 Gate | Done (2026-12-16) | Node.js checks in the pinned `node:26.15.0` image |
-| 4 PR | In progress | Folder archived in the change commit; merge pending the operator's go-ahead |
+| 4 PR | Done (2026-12-16) | Merged; released in v0.15.1 |
 
 ## Verified Claims
 

@@ -259,6 +259,8 @@
   acquisition and an API call carrying that token have not been run.
 - `@azure/msal-browser` 5.31.1 (v0.15.0) was built and unit-tested only; it was
   not loaded in a browser.
+- `jose` 6.3.1 (v0.15.1) was built and unit-tested only; no sign-in and no
+  token check against a running API has been run with it.
 
 ## Closed and finalised auctions cannot be reopened
 - `BondAuction` has no closed→open transition and the NB Bond API has no
@@ -689,7 +691,7 @@
     from 2026-12-02 are all fixed only in tar 8.0.0 and later, which npm does
     not bundle yet. Debian 13 still has no fix for the open Linux-PAM issues,
     and its glibc security update (2.41-12+deb13u6) is not in the base image
-    yet. The NB Bond API runtime stage removes npm (2026-12-14), so the
+    yet. The NB Bond API runtime stage removes npm (v0.15.1), so the
     running container does not hold it or its bundled packages. Removing files
     in a later layer does not take them out of the base layers, so a scanner
     that reads every layer can still report them. Moving the runtime stage to a
@@ -781,6 +783,15 @@
 - Planned follow-up: investigate whether BENS should create the table before
   it reports ready, or the indexer should retry.
 
+## BENS `addresses:lookup` answers 500 without an address
+- `GET /api/v1/{chain_id}/addresses:lookup` without `address` answers `500`.
+  `lookup_address` in
+  `services/blockscout/bens-microservice/src/openapi_server/impl/domains_extractor.py`
+  passes three query arguments also when the query has two parameters. With an
+  address it answers normally.
+- Seen on 2026-12-16, the same before and after that day's package updates.
+- Planned follow-up: pass the address only when the query filters on it.
+
 ## sandbox.sh build-images is Blockscout-only today
 - `./sandbox.sh build-images` only wraps
   `services/blockscout/build-images.sh`, which clones upstream Blockscout
@@ -867,6 +878,25 @@
   2026-12-16).
 - Each waits for a decision on the new package. Dependabot keeps proposing
   them.
+
+## Open advisories that have no Dependabot alert (2026-12-16)
+- `semver`
+  ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6),
+  moderate, published 2026-12-15): slow parsing of version ranges. The lockfile
+  holds 6.3.1, 7.8.0 and 7.8.5, all development dependencies, so
+  `npm audit --omit=dev` reports 0. Fixed in 6.3.2 and 7.8.6.
+- `@babel/generator`
+  ([GHSA-3fx7-qvcv-cffr](https://github.com/babel/babel/security-advisories/GHSA-3fx7-qvcv-cffr),
+  high): the nested 7.29.13 copies, all development dependencies, are in range.
+  It concerns minifying untrusted JSX, which the tests and lint do not do. Fixed
+  in 7.29.15.
+- `anyio`
+  ([GHSA-g36m-r6gw-cj73](https://github.com/agronholm/anyio/security-advisories/GHSA-g36m-r6gw-cj73),
+  high): 4.16.0, the version in the name service image, is in range and no fixed
+  release exists. It concerns `run_process` with a path-like command, which the
+  name service does not call.
+- Planned follow-up: take the two npm patch releases with the next dependency
+  update, and move `anyio` when a fixed release appears.
 
 ## Every bond holder must be on the WNOK allowlist or the whole coupon payment reverts
 - `BondManager.payCoupon` settles every holder in one transaction and does not
