@@ -1,6 +1,9 @@
 # Keep this requirements list tight: only what the generated server imports directly.
 # Transitives (starlette, anyio, etc.) come via FastAPI/Uvicorn.
-fastapi==0.136.1
+# opentelemetry-api is listed although FastAPI pulls it in, so that its version
+# is fixed like the others.
+fastapi==0.167.0
+opentelemetry-api==1.46.1
 uvicorn[standard]==0.56.0
 asyncpg==0.32.0
 pydantic==2.14.4
