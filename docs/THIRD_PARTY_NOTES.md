@@ -61,8 +61,8 @@ pulled at build/deploy time. Current examples include:
 - `python` (PSF-2.0), used as the builder + runtime stages of
   `services/blockscout/bens-microservice/Dockerfile` (pinned in
   `common/images.yaml` under `blockscout.bens`). The pinned wheels
-  (FastAPI, Uvicorn, asyncpg, Pydantic, typing-extensions) are listed
-  with their license under "Direct Python Dependencies →
+  (FastAPI, opentelemetry-api, Uvicorn, asyncpg, Pydantic, typing-extensions)
+  are listed with their license under "Direct Python Dependencies →
   `services/blockscout/bens-microservice`" in `THIRD_PARTY_LICENSES.md`.
 
 > ### Warning

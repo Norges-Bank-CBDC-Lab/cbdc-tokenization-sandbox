@@ -857,16 +857,7 @@
   expected duplicate tree, and `npm ls` reports it clean. It collapses when those
   packages support Babel 8; then the root dev dependency can go.
 
-## Three dependency updates are held back because they add packages
-- `fastapi` (name service, BENS) stays on 0.136.1, which has a high-rated
-  denial-of-service advisory,
-  [GHSA-f56c-v883-vx8r](https://github.com/fastapi/fastapi/security/advisories/GHSA-f56c-v883-vx8r):
-  a request with very many query or header parameters can keep a worker busy.
-  The name service declares query parameters and the gateway routes
-  `/api/v1/` on the Blockscout host to it, so anyone who can reach the gateway
-  can send such a request. The fix is in 0.163.2; every release from 0.142.0 on
-  adds `opentelemetry-api` (Apache-2.0), which is not in the tree. No attempt
-  was made to measure the effect here.
+## Two dependency updates are held back because they add packages
 - `vite` 8.4.x (nb-ui) adds an optional Windows-only package,
   `napi-windows-process-start-time`, that is not in the tree. `vite` stays on
   8.3.8. No advisory is open against it (checked 2026-12-16).

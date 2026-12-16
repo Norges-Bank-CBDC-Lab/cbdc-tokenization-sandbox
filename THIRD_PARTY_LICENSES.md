@@ -148,6 +148,7 @@ output and does not declare third-party npm dependencies.
 | Package | License |
 | --- | --- |
 | `fastapi` | MIT |
+| `opentelemetry-api` | Apache-2.0 |
 | `uvicorn[standard]` | BSD-3-Clause |
 | `asyncpg` | Apache-2.0 |
 | `pydantic` | MIT |
