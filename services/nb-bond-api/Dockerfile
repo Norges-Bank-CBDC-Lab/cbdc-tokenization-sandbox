@@ -41,6 +41,10 @@ RUN npm run build -w nb-bond-api \
 
 FROM ${NB_BOND_API_RUNTIME_IMAGE}
 WORKDIR /app
+# The service starts `node` directly and never runs npm. Remove the npm that the
+# base image carries, with its own bundled packages, so the running container
+# does not hold them. The base image's layers still contain the files.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # Copy the pruned (production-only) workspace tree. The root node_modules
 # contains the resolved deps for nb-bond-api (better-sqlite3 native binding,
 # express, ethers, etc.). The workspace symlinks under node_modules point

@@ -168,8 +168,9 @@
 
 - [Upstream issue 6196](https://github.com/nginx/nginx-gateway-fabric/issues/6196)
   describes the same stale status and was open on 2026-11-30. It was seen once
-  here, so it may not happen on every upgrade. The sandbox scripts do not read
-  this condition. Check it with
+  here, so it may not happen on every upgrade. The in-place upgrade to 2.9.2
+  (v0.15.0) has not been run, so the same status may appear there. The sandbox
+  scripts do not read this condition. Check it with
   `kubectl --context kind-cluster-cbdc-monoledger -n nginx-gateway get gateway gateway -o yaml`.
 
 ## Gateway API 1.7.0 CRDs block a downgrade
@@ -256,6 +257,8 @@
   sandbox hostname is refused by the library), and `jose` verified locally
   signed tokens with issuer and audience checks. A real sign-in, token
   acquisition and an API call carrying that token have not been run.
+- `@azure/msal-browser` 5.31.1 (v0.15.0) was built and unit-tested only; it was
+  not loaded in a browser.
 
 ## Closed and finalised auctions cannot be reopened
 - `BondAuction` has no closed→open transition and the NB Bond API has no
@@ -686,9 +689,11 @@
     from 2026-12-02 are all fixed only in tar 8.0.0 and later, which npm does
     not bundle yet. Debian 13 still has no fix for the open Linux-PAM issues,
     and its glibc security update (2.41-12+deb13u6) is not in the base image
-    yet. Moving the runtime stage to a slim base, or removing npm from it, is
-    not done; removing files in a later layer does not take them out of the
-    base layers that a scanner reads.
+    yet. The NB Bond API runtime stage removes npm (2026-12-14), so the
+    running container does not hold it or its bundled packages. Removing files
+    in a later layer does not take them out of the base layers, so a scanner
+    that reads every layer can still report them. Moving the runtime stage to a
+    slim base is not done.
   - **Registry 3.1.3 and 3.1.4** (2026-12-03 and 2026-12-08) fix four high-rated
     issues. Two concern pull-through cache mode (forged token realms, requests
     to internal addresses), which the sandbox registry does not use. The
@@ -855,11 +860,13 @@
 ## Two dependency updates are held back because they add packages
 - `vite` 8.4.x (nb-ui) adds an optional Windows-only package,
   `napi-windows-process-start-time`, that is not in the tree. `vite` stays on
-  8.3.8. No advisory is open against it (checked 2026-12-14).
-- `@babel/core` 8.1.5 (nb-bond-api tests and lint) adds
-  `@types/convert-source-map`, also not in the tree. It stays on 8.1.2. The
-  update carries no security fix.
-- Both wait for a decision on the new package. Dependabot keeps proposing them.
+  8.3.8. No advisory is open against it (checked 2026-12-16).
+- `@babel/core` 8.1.5 and later (nb-bond-api tests and lint; 8.1.7 is the
+  release proposed on 2026-12-14) adds `@types/convert-source-map`, also not in
+  the tree. It stays on 8.1.2. No advisory is open against it (checked
+  2026-12-16).
+- Each waits for a decision on the new package. Dependabot keeps proposing
+  them.
 
 ## Every bond holder must be on the WNOK allowlist or the whole coupon payment reverts
 - `BondManager.payCoupon` settles every holder in one transaction and does not
