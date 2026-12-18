@@ -134,6 +134,8 @@ Effects on this plan:
   is now `node:26.13.1-slim`; the instruction lines in `plan.md` and `design.md` follow it.
 - The Node pin then moved to 26.15.0 (2026-12-10, a security release), so the slim runtime base
   is now `node:26.15.0-slim` (published; checked 2026-12-14); the instruction lines follow it.
+- The Node pin then moved to 26.15.1 (2026-12-18, a security release), so the slim runtime base
+  is now `node:26.15.1-slim` (published; checked 2026-12-18); the instruction lines follow it.
 
 ## Session Handoff
 
