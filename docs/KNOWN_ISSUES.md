@@ -56,7 +56,7 @@
 | `hyperledger/besu:26.11.2` | Chain nodes | none | JDK cacerts (Temurin 25.0.5.1, 116 certificates) on Ubuntu 24.04.5; none of the emSign or AAA roots is present (26.11.0 carried "emSign ECC Root CA - C3" and "emSign Root CA - C1", which are different roots) | no: inbound only | Besu 26.10.2 and later | fixed (adopted v0.11.0, 2026-10-27; pin moved to 26.11.2, 2026-11-24) | 2026-11-24, keytool listing of cacerts in image | sandbox |
 | `registry:3.1.4` | Local image registry | none | Alpine 3.25.0 ca-certificates 20261020-r0 | no: inbound only (no pull-through proxy) | registry 3.1.4 | fixed (adopted v0.11.0, 2026-10-28; pin moved to 3.1.4, 2026-12-14) | 2026-12-14, bundle read in image (118 certificates) | sandbox |
 | `python:3.14.11` | BENS builder and runtime base | none | Debian 13 ca-certificates 20250419+deb13u1; pip 26.3 with certifi 2026.10.23; `ssl` blocks the intermediates' keys | yes: pip downloads at build time | python 3.14.9 and later | fixed (adopted v0.10.0, 2026-10-22) | 2026-12-14, bundle and pip's certifi read in image (148 and 118 certificates) | sandbox |
-| `node:26.15.0` | NB Bond API runtime base; NB Bond API and NB UI builder | none | Debian 13 ca-certificates 20250419+deb13u1; Node built-in roots from NSS 3.131.1 (118 roots) | yes: NB Bond API calls the Besu RPC in-cluster and the identity provider's key endpoint when sign-in is enabled; builders: build-time only | Node 26.12.1 | fixed (adopted v0.10.0, 2026-10-22; pin moved to 26.13.1, 2026-11-13, and to 26.15.0, 2026-12-10) | 2026-12-10, bundle and Node roots read in the 26.15.0 image (unchanged: ca-certificates 20250419+deb13u1, 148 certificates in the OS bundle, 118 Node roots, none distrusted) | sandbox |
+| `node:26.15.1` | NB Bond API runtime base; NB Bond API and NB UI builder | none | Debian 13 ca-certificates 20250419+deb13u1; Node built-in roots from NSS 3.131.1 (118 roots) | yes: NB Bond API calls the Besu RPC in-cluster and the identity provider's key endpoint when sign-in is enabled; builders: build-time only | Node 26.12.1 | fixed (adopted v0.10.0, 2026-10-22; pin moved to 26.13.1, 2026-11-13, to 26.15.0, 2026-12-10, and to 26.15.1, 2026-12-18) | 2026-12-18, bundle and Node roots read in the 26.15.1 image (unchanged: ca-certificates 20250419+deb13u1, 148 certificates in the OS bundle, 118 Node roots, none distrusted) | sandbox |
 | `postgres:18.7` | Explorer and BENS databases | none | no CA store in the image (no ca-certificates package; `/etc/ssl/certs` holds only the snake-oil certificate) | no: inbound only | not affected (no CA store) | fixed (adopted v0.10.0, 2026-10-21; pin moved to 18.7, 2026-11-24) | 2026-11-24, image filesystem read | sandbox |
 | Foundry `v1.8.6` (Contracts CI) | Contract build and test toolchain | none | app bundle: rustls-webpki 0.103.16, webpki-roots 1.0.10 | build-time only | Foundry v1.8.6 | fixed (adopted v0.10.0, 2026-10-22) | 2026-10-22, carried over | sandbox |
 
@@ -647,7 +647,8 @@
   Content-Security-Policy for an analytics host the sandbox does not use).
   Newer lines not taken: Python 3.15 (BENS) and Kind node v1.37.0. Node.js
   moved to 26.15.0 and the frontend build base to `node:24.24.0-alpine` on
-  2026-12-10. Besu moved to 26.11.2 on 2026-11-24, skipping 26.11.1, whose only
+  2026-12-10, and to 26.15.1 on 2026-12-18. Besu moved to 26.11.2 on
+  2026-11-24, skipping 26.11.1, whose only
   change 26.11.2 carries, and PostgreSQL moved to 18.7 the same day. The NB UI
   nginx base pin stays on 1.30.6: Docker Hub, where the pin points, has
   published no newer `nginxinc/nginx-unprivileged` image in the 1.30 line since
@@ -655,6 +656,14 @@
   `ghcr.io/nginx`; it has not been adopted or tested, and the pin report does
   not see it. `postgres:18.7` shows as moved (its tag resolves to a new digest);
   the pin is unchanged, and the move was not examined.
+- **Node.js 26.15.1 is a security update** (released 2026-12-17). It fixes
+  [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability),
+  rated critical: `JSON.parse` on certain malformed documents corrupts memory,
+  which can crash the process or run code, in every earlier 26.x release. The
+  NB Bond API parses JSON from its clients and from the node it reads, so the
+  pin moved on 2026-12-18. The NB Bond API and NB UI images need a rebuild to
+  pick it up. Node.js 24 is not affected, so the Blockscout frontend build base
+  stays on `node:24.24.0-alpine`.
 - **Kubernetes 1.36.8 is not taken.** It fixes CVE-2026-124275 (remote code
   execution in the API server through a CustomResourceDefinition) and
   CVE-2026-126533 (token disclosure by the garbage collector), both of which
@@ -684,8 +693,9 @@
     (`/usr/local/lib/node_modules/npm`, about 19 MB) with its own bundled
     packages, plus Debian packages the service never uses (git, mercurial,
     compilers), and image scanners report all of them. The service does
-    not run npm: the image starts `node` directly. `node:26.15.0` bundles npm
-    11.21.3 with brace-expansion 5.0.12, undici 6.29.1 and ip-address 10.7.5
+    not run npm: the image starts `node` directly. `node:26.15.0` (and
+    26.15.1) bundles npm 11.21.3 with brace-expansion 5.0.12, undici 6.29.1
+    and ip-address 10.7.5
     (the 26.13.1 base had 5.0.9, 6.28.0 and 10.5.0), which clears the findings
     on those three, but also tar 7.5.22: the advisories published against tar
     from 2026-12-02 are all fixed only in tar 8.0.0 and later, which npm does
