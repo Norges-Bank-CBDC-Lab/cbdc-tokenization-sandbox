@@ -5,6 +5,7 @@
  * docs/plans/archive/openapi-v2-plan.md §3.5–§3.6.
  */
 import { createHash } from 'node:crypto';
+import { STATUS_CODES } from 'node:http';
 import type { NextFunction, Request, Response } from 'express';
 
 import { DependencyUnavailableError, MutationAcceptedError } from './application-errors';
@@ -148,6 +149,28 @@ export const serviceUnavailable = (detail = DEPENDENCY_UNAVAILABLE_DETAIL) =>
   new HttpError(503, 'Service Unavailable', { detail });
 export const internalError = (detail?: string) =>
   new HttpError(500, 'Internal Server Error', { detail });
+
+/**
+ * Error middleware for `express.json()`, mounted directly after it. The parser
+ * marks a body it cannot accept with a 4xx status (400 for malformed JSON, 413
+ * over the size limit), which becomes an `HttpError` here. Any other error is
+ * passed on unchanged.
+ */
+export function bodyParserErrorMiddleware(
+  err: unknown,
+  _req: Request,
+  _res: Response,
+  next: NextFunction,
+): void {
+  if (err instanceof Error && 'status' in err) {
+    const status = Number(err.status);
+    if (status >= 400 && status < 500) {
+      next(new HttpError(status, STATUS_CODES[status] ?? 'Bad Request', { detail: err.message }));
+      return;
+    }
+  }
+  next(err);
+}
 
 /** Express error middleware: maps thrown errors → ProblemDetails. */
 export function problemErrorMiddleware(
