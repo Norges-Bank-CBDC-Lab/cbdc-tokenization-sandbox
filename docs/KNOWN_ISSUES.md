@@ -297,25 +297,33 @@
   prevents the operator from triggering it by accident.
 
 ## nb-bond-api request-path chain reads bubble up as opaque 500s
-- Triggered by a briefly unreachable Besu RPC. When the operator runs
-  a request that needs a fresh chain read (auction create, close,
-  finalise, central-bank tx, bidder bid submission, even GETs that
-  resolve contract addresses), and the chain is unreachable, the
-  request fails with `500 Internal Server Error` and a `detail` like
-  `unhandled: RPC unavailable: request timeout (code=TIMEOUT,
-  version=…)`.
-- The operator can't tell from the response whether the contract
-  reverted (a real domain error worth understanding) or the chain
-  is simply unreachable (a wait-and-retry condition). The UI surfaces
-  the raw 500 as a toast, which is unhelpful.
-- Planned follow-up: in `services/nb-bond-api/src/app.ts`'s error
-  middleware, detect `RpcUnavailableError` (already exported by
-  `chain.ts`) and `getaddrinfo EAI_AGAIN` / `ECONNREFUSED` /
-  `request timeout` patterns from raw ethers errors, and translate
-  them to `503 Service Unavailable` with `detail: "RPC unavailable
-  — wait for the Besu pod to become ready, then retry"`. The
-  frontend's `httpClient.js` already maps `detail` into the toast
-  body, so the change lands without UI work.
+- Triggered by a briefly unreachable Besu RPC. A request that needs a live
+  chain call (auction create, close, finalise, central-bank transaction,
+  bidder bid submission) fails with `500 Internal Server Error` and the raw
+  error text in `detail`, such as `RPC unavailable: request timeout (…)`.
+  Reads of bonds and auctions come from the local projection and answer
+  `503 Service Unavailable` when it is incomplete.
+- The operator can't tell from a 500 whether the contract reverted (a real
+  domain error worth understanding) or the chain is simply unreachable (a
+  wait-and-retry condition). The UI surfaces it as a toast, which is
+  unhelpful.
+- Planned follow-up: in the error middleware
+  (`services/nb-bond-api/src/http.ts`), map `RpcUnavailableError` (exported by
+  `chain.ts`) and the connection and timeout errors from ethers to `503` with a
+  `detail` that says to wait for the Besu pod and retry. The middleware already
+  maps `DependencyUnavailableError` to `503`. The frontend's `httpClient.js`
+  maps `detail` into the toast body, so the change lands without UI work.
+
+## nb-bond-api answers 500 to a request body it cannot read
+- A `POST` with malformed JSON gets `500 Internal Server Error` with the parser
+  message in `detail`, and a body over the JSON parser's 100 kB limit gets the
+  same status. The expected answers are `400` and `413`. Each one is also logged
+  as an unhandled error (checked 2026-12-22).
+- The error middleware (`services/nb-bond-api/src/http.ts`) does not read the
+  status that the body parser sets on its errors.
+- No state changes: the request is rejected before it reaches a route.
+- Planned follow-up: pass the parser's 4xx status through the middleware and
+  add a test.
 
 ## Auction close timing is chain-enforced — no operator discretion
 - `BondAuction.closeAuction` reverts with `InBidPhase()` (selector
@@ -375,7 +383,7 @@
   [`docs/plans/archive/bidders-and-central-bank-plan.md`](plans/archive/bidders-and-central-bank-plan.md).
 
 ## Central Bank operator is not on its own WNOK allowlist by default
-- The local WNOK deploy (`contracts/script/norges-bank/03_Wnok.s.sol`
+- The local WNOK deploy (`contracts/script/norges-bank/07_WnokSetup.s.sol`
   + `11_BondSetup.s.sol`) allowlists Nordea, DNB, and the relevant
   protocol contracts, but does **not** add the Norges Bank operator
   account itself. As a result, `POST /v1/central-bank/wnok/transfer`
@@ -663,7 +671,13 @@
   NB Bond API parses JSON from its clients and from the node it reads, so the
   pin moved on 2026-12-18. The NB Bond API and NB UI images need a rebuild to
   pick it up. Node.js 24 is not affected, so the Blockscout frontend build base
-  stays on `node:24.24.0-alpine`.
+  stays on `node:24.24.0-alpine`. The new pin is on `development` and not yet in
+  a release: v0.15.1 builds both images on 26.15.0.
+- **FastAPI 0.168.1 is left for the next dependency round** (assessed
+  2026-12-16, at 0.168.0; 0.168.1 changes only documentation). 0.168.0 lets a
+  dependency be decorated with `@contextmanager` or `@asynccontextmanager`; it
+  has no security fix, the same requirements as 0.167.0, and the name service
+  declares no FastAPI dependencies. The name service stays on 0.167.0.
 - **Kubernetes 1.36.8 is not taken.** It fixes CVE-2026-124275 (remote code
   execution in the API server through a CustomResourceDefinition) and
   CVE-2026-126533 (token disclosure by the garbage collector), both of which
@@ -754,8 +768,9 @@
   request but list no required checks, so `validate-image-pins`, like the other
   validate jobs, blocks a merge only because a reviewer reads its result.
   Making it required is a repository setting, not a code change.
-- GitHub Actions are pinned by commit, with the release in a comment that
-  Dependabot keeps up to date. Not pinned by digest: the optional local tools
+- GitHub Actions are pinned by commit. All but `foundry-rs/foundry-toolchain`
+  and `crytic/slither-action` name the release in a comment that Dependabot
+  keeps up to date. Not pinned by digest: the optional local tools
   `contracts/slither.sh` (`trailofbits/eth-security-toolbox:latest`, amd64-only)
   and `services/blockscout/bens-microservice/regen-openapi.sh`
   (`openapitools/openapi-generator-cli`, no tag); and the system images inside
@@ -875,10 +890,16 @@
 - Jest 30's internals (`@jest/transform`, `jest-config`, `jest-snapshot`,
   `istanbul-lib-instrument`) and `eslint-plugin-react-hooks` depend on
   `@babel/core` 7 directly, so each keeps a nested Babel 7 copy. That is the
-  expected duplicate tree, and `npm ls` reports it clean. It collapses when those
-  packages support Babel 8; then the root dev dependency can go.
+  expected duplicate tree. It collapses when those packages support Babel 8;
+  then the root dev dependency can go.
+- `npm ls` does not report the tree as clean: `npm ls @babel/core --all` exits 1.
+  The `@babel/plugin-syntax-*` packages that jest brings through
+  `babel-preset-current-node-syntax` are hoisted beside the root core 8 but
+  peer-require core 7. `npm ci` accepts the lockfile and the tests pass.
+  `npm ls --all` also marks other packages `invalid`; those have not been
+  examined (checked 2026-12-22 with npm 11.21.3).
 
-## Open advisories that have no Dependabot alert (2026-12-16)
+## Open advisories that have no Dependabot alert (2026-12-22)
 - `anyio`
   ([GHSA-g36m-r6gw-cj73](https://github.com/agronholm/anyio/security-advisories/GHSA-g36m-r6gw-cj73),
   high): 4.16.0, the version in the name service image, is in range and no fixed

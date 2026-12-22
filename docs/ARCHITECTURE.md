@@ -27,7 +27,7 @@ Non-goals:
 
 - production-grade security posture, including full authentication,
   authorization, network isolation, and secret management
-- highly available or multi-node chain configuration
+- highly available or multi-validator chain configuration
 - fully automated OpenAPI generation for every generated component
 - performance benchmarking or production tuning
 
@@ -260,7 +260,8 @@ tooling.
 
 The NB UI is a React + Vite browser-facing operator frontend, served by an
 nginx container at `http://web.cbdc-sandbox.local/`. Pages: bond registry
-(`#/bonds`), auction list and detail (`#/auctions`), the sandbox bidder
+(`#/bonds`), auction list and detail (`#/auctions`), coupon payout
+(`#/coupon-payout`), the Global Registry (`#/registry`), the sandbox bidder
 roster (`#/bidders`), and the Norges Bank operator surface against WNOK
 (`#/central-bank`). The two latter pages are **sandbox-only** —
 private keys for impersonable bidders and the CB operator are stored
