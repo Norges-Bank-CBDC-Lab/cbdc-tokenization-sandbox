@@ -38,15 +38,15 @@
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "babel-jest": "30.5.2",
     "eslint": "10.4.0",
     "eslint-config-prettier": "10.1.8",
     "globals": "17.15.0",
     "jest": "30.5.2",
-    "prettier": "3.9.10",
-    "tsx": "4.23.15",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
     "typescript": "7.0.2",
-    "typescript-eslint": "8.73.0"
+    "typescript-eslint": "8.76.0"
   }
 }
