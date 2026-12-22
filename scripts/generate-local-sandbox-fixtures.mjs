@@ -261,7 +261,7 @@ function buildBasicSealExample(txAccounts, sealAccounts, auctionOwnerSealPublicK
       isin: 'NO0012345678',
       bidder: txAccounts.PK_NORDEA.address,
       nonce: 'bid-2',
-      rate: '100000000000000000000',
+      rate: '425',
       units: '500',
       salt: '0xffffffffffffff',
     },
