@@ -25,18 +25,18 @@ node scripts/generate-local-sandbox-fixtures.mjs
 
 ```bash
 # Encrypt a plaintext payload to file using the generated local sandbox input
-npm run encrypt ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json
+npm run encrypt -- ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json
 # Encrypt while overriding signing domain values for every entry
-npm run encrypt ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json --chainId 2018 --verifyingContract 0x... --auctionId 0x...
+npm run encrypt -- ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json --chainId 2018 --verifyingContract 0x... --auctionId 0x...
 
 # Decrypt a ciphertext as auctioneer to file (verifies plaintextHash)
-npm run decrypt /path/to/unseal.auctioneer.json ./opened.json
+npm run decrypt -- /path/to/unseal.auctioneer.json ./opened.json
 
 # Decrypt a ciphertext as bidder to console
-npm run decrypt /path/to/unseal.bidder.json
+npm run decrypt -- /path/to/unseal.bidder.json
 
 # Generate a fresh keypair
-npm run keygen ./new-keypair.json
+npm run keygen -- ./new-keypair.json
 ```
 
 You can also pass a JSON array to encrypt/decrypt to handle multiple payloads in a single run; the output mirrors the input shape (single object in → single object out, array in → array out).
@@ -70,16 +70,16 @@ Example payloads have been provided for each of the three auction types - RATE (
   "isin": "NO0012345678",
   "bidder": "0xabc...",
   "nonce": "random string",
-  "rate": "100000000000000000000",
+  "rate": "425",
   "units": "1000",
   "salt": "0x...",
   "bidderNonce": "0",
-  "bidderSig": "0x..." // bidder's EIP-712 signature over (auctionId, plaintextHash, bidderNonce)
+  "bidderSig": "0x..." // bidder's EIP-712 signature over (bidder, auctionId, plaintextHash, bidderNonce)
 }
 ```
 
 ## Outputs
 
 - Encrypt → `{"ciphertext": "0x...", "plaintextHash": "0x...", "bidder": "0x...", "bidderSig": "0x...", "bidderNonce": "0"}`
-- Decrypt → `{"payload": BidPlaintext, "plaintextHash": "0x...", "usedWrap": "auctioneer" | "bidder", "verified": true}`
+- Decrypt → `{"payload": BidPlaintext, "plaintextHash": "0x...", "usedWrap": "auctioneer" | "bidder", "verified": true}` (`verified` is `false` when the input has no `plaintextHash`)
 - Keygen → `{"privateKey": "0x...", "publicKey": "0x..."}`

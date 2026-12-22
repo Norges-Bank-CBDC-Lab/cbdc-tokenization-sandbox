@@ -53,16 +53,18 @@ its own values:
   startup. No new *required* env: leaving all unset preserves the local
   behavior exactly.
 - Hardening defaults (`podSecurityContext`, `securityContext`, probes)
-  are surfaced as overridable values in `values.local.example.yaml`.
+  are surfaced as overridable values in `values.local.example.yaml`
+  (nb-bond-api) and `values.yaml` (nb-ui).
   ArgoCD can tighten further (e.g. `readOnlyRootFilesystem: true` is
   already on for `nb-ui`; for `nb-bond-api` it is intentionally not on
   in this repo and a non-local deployment may want to enable it with
   appropriate writable tmp/cache mounts).
 - CORS and auth: nb-bond-api defaults `CORS_ALLOWED_ORIGINS` to the
   local frontend origin and ships unauthenticated. ArgoCD supplies the
-  real origin list, the real OIDC/Entra config (via nb-ui's runtime
-  `config.js`), and whatever validating proxy fronts nb-bond-api. The
-  charts do not embed any of this. Role-based access (entra mode) adds
+  real origin list and the real OIDC/Entra config (nb-ui's runtime
+  `config.js` and nb-bond-api's `NB_BOND_API_AUTH_MODE=entra` settings; the
+  API validates tokens itself). The charts do not embed any of this.
+  Role-based access (entra mode) adds
   `AUTH_OPERATOR_ROLES` / `AUTH_TESTER_ROLES` (nb-ui) and
   `NB_BOND_API_AUTH_ENTRA_OPERATOR_ROLES` / `..._TESTER_ROLES`
   (nb-bond-api), which must match the Entra App Role values. Defining the
@@ -208,6 +210,4 @@ know which knobs the deployment repo is expected to set.
   (overridable hardening defaults).
 - `docs/ARCHITECTURE.md` — Trust boundaries and the local-sandbox
   scope statement.
-- `docs/KNOWN_ISSUES.md` — known follow-ups, including the open
-  `nb-ui: reopenAuction` and operator-selectable winners items, both
-  of which the deployment repo will want a decision on.
+- `docs/KNOWN_ISSUES.md` — known limitations and follow-ups.

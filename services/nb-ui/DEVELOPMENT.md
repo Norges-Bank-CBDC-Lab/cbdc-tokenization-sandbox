@@ -30,7 +30,7 @@ fully functional end-to-end. Start the backend first with
 ## API surface and cache-first data flow
 
 The backend serves a bulky resource tree (see
-[`docs/openapi-v2-plan.md`](../../docs/plans/archive/openapi-v2-plan.md)). A single
+[`docs/plans/archive/openapi-v2-plan.md`](../../docs/plans/archive/openapi-v2-plan.md)). A single
 `BondsApi.listBonds()` call returns every bond with its nested
 `auctions[]`, `bids[]`, `allocation`, and `holders[]`. Pages slice
 that tree client-side via selectors in
@@ -105,7 +105,7 @@ only a page naming the bad value (`src/components/ConfigErrorPage.jsx`) and
 `capabilities.js` grants nothing, so no page mounts and nothing calls the API.
 
 - `noneAuth` — no `Authorization` header, no sign-in UI. Default; the
-  local sandbox runs this way because the NB Bond API has no auth (per
+  local sandbox runs this way because the local NB Bond API runs with `NB_BOND_API_AUTH_MODE=none` (per
   `docs/ARCHITECTURE.md` "Trust Boundaries And Security Notes").
 - `entraAuth` — Microsoft Entra ID OIDC via MSAL Browser. Reads
   `AUTH_TENANT_ID`, `AUTH_CLIENT_ID`, `AUTH_AUTHORITY`, `AUTH_SCOPES`,
@@ -126,8 +126,9 @@ claims first, access-token decode as a fallback) and mapped to capabilities by
   Central Bank.
 - A signed-in user with **no** recognised role sees a full-page "access denied"
   screen (`src/components/AccessDeniedPage.jsx`) instead of the app.
-- The Central Bank nav item is hidden for non-operators and the
-  `#/central-bank` route is guarded, so the page never mounts for them.
+- The Central Bank nav group is hidden for non-operators and the
+  `#/central-bank` and `#/coupon-payout` routes are guarded, so those pages
+  never mount for them.
 - Operator-only controls read `canOperate` from `CapabilitiesContext`
   (`src/auth/capabilitiesContext.js`, provided by `App.jsx`) and are hidden,
   not merely disabled, for testers:
@@ -232,7 +233,7 @@ to the pod's Service like any other backend.
      there, skips the build entirely (cache key = bundle content).
   4. Otherwise: `docker build` → `docker tag → docker push` to
      `localhost:5001/nb-ui:<hash>`.
-  5. `helm upgrade --install` with `image=kind-registry:5000/nb-ui:<hash>`.
+  5. `helm upgrade --install` with `image=localhost:5001/nb-ui:<hash>`.
 - The chart deploys: one `web-server` container (nginx-unprivileged
   bundled with the React `dist/`), one ConfigMap mounted onto
   `/usr/share/nginx/html/config.js` via `subPath`. No init container, no
@@ -245,7 +246,8 @@ _doesn't_ bust the cache.
 
 ## Known gotchas
 
-- The cache key is `services/nb-ui/{src,public,package.json,package-lock.json,index.html,vite.config.js,Dockerfile}`
+- The cache key is `services/nb-ui/{src,public,package.json,index.html,vite.config.js,Dockerfile}`,
+  the root `package.json` and `package-lock.json`,
   plus the two stage base image refs, so a Node or nginx pin bump rebuilds the image.
   If you add a new build input that legitimately affects `dist/`, extend
   `nbUIBundleHash` in `common/helpers.sh` accordingly.
@@ -279,6 +281,4 @@ Local-acceptable defaults a non-local deployment must set explicitly:
 
 ## Follow-ups
 
-See `docs/KNOWN_ISSUES.md` for `reopenAuction` (no backend / on-chain
-support yet) and operator-selectable winners (backend currently ignores
-operator selections; the UI's winners-selection workflow is informational).
+See `docs/KNOWN_ISSUES.md` (closed and finalised auctions cannot be reopened).

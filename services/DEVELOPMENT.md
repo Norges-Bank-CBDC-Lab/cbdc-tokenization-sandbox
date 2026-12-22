@@ -50,7 +50,7 @@ Primary URLs:
 
 ### Blockscout values files
 
-The Blockscout values files in this folder are sandbox-only configuration and
+The Blockscout values files in `services/blockscout/` are sandbox-only configuration and
 must not be treated as production defaults:
 
 - `values.yaml`: base chart overrides and local runtime sizing
@@ -73,8 +73,10 @@ Required backend/frontend build on a fresh registry:
 - `./sandbox.sh build-images` or `services/blockscout/build-images.sh` clones
   the upstream Blockscout and Blockscout frontend repositories at the pinned
   tags, builds local images, and pushes them into the Kind registry;
-- run it once on a fresh machine or after `./sandbox.sh registry-reset`, before
-  starting Blockscout. Subsequent starts reuse the local registry images.
+- run it before starting Blockscout on a fresh machine, after
+  `./sandbox.sh registry-reset`, and after an upgrade that changes the
+  Blockscout build. Subsequent starts reuse the local registry images, and a
+  repeat run with nothing changed builds nothing.
 
 ### Blockscout Name Service
 

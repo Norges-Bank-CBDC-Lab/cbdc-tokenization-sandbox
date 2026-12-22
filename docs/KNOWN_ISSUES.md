@@ -56,7 +56,7 @@
 | `hyperledger/besu:26.11.2` | Chain nodes | none | JDK cacerts (Temurin 25.0.5.1, 116 certificates) on Ubuntu 24.04.5; none of the emSign or AAA roots is present (26.11.0 carried "emSign ECC Root CA - C3" and "emSign Root CA - C1", which are different roots) | no: inbound only | Besu 26.10.2 and later | fixed (adopted v0.11.0, 2026-10-27; pin moved to 26.11.2, 2026-11-24) | 2026-11-24, keytool listing of cacerts in image | sandbox |
 | `registry:3.1.4` | Local image registry | none | Alpine 3.25.0 ca-certificates 20261020-r0 | no: inbound only (no pull-through proxy) | registry 3.1.4 | fixed (adopted v0.11.0, 2026-10-28; pin moved to 3.1.4, 2026-12-14) | 2026-12-14, bundle read in image (118 certificates) | sandbox |
 | `python:3.14.11` | BENS builder and runtime base | none | Debian 13 ca-certificates 20250419+deb13u1; pip 26.3 with certifi 2026.10.23; `ssl` blocks the intermediates' keys | yes: pip downloads at build time | python 3.14.9 and later | fixed (adopted v0.10.0, 2026-10-22) | 2026-12-14, bundle and pip's certifi read in image (148 and 118 certificates) | sandbox |
-| `node:26.15.0` | NB Bond API runtime base; NB Bond API and NB UI builder | none | Debian 13 ca-certificates 20250419+deb13u1; Node built-in roots from NSS 3.131.1 (118 roots) | yes: NB Bond API calls the Besu RPC in-cluster and the identity provider's key endpoint when sign-in is enabled; builders: build-time only | Node 26.12.1 | fixed (adopted v0.10.0, 2026-10-22; pin moved to 26.13.1, 2026-11-13, and to 26.15.0, 2026-12-10) | 2026-12-10, bundle and Node roots read in the 26.15.0 image (unchanged: ca-certificates 20250419+deb13u1, 148 certificates in the OS bundle, 118 Node roots, none distrusted) | sandbox |
+| `node:26.15.1` | NB Bond API runtime base; NB Bond API and NB UI builder | none | Debian 13 ca-certificates 20250419+deb13u1; Node built-in roots from NSS 3.131.1 (118 roots) | yes: NB Bond API calls the Besu RPC in-cluster and the identity provider's key endpoint when sign-in is enabled; builders: build-time only | Node 26.12.1 | fixed (adopted v0.10.0, 2026-10-22; pin moved to 26.13.1, 2026-11-13, to 26.15.0, 2026-12-10, and to 26.15.1, 2026-12-18) | 2026-12-18, bundle and Node roots read in the 26.15.1 image (unchanged: ca-certificates 20250419+deb13u1, 148 certificates in the OS bundle, 118 Node roots, none distrusted) | sandbox |
 | `postgres:18.7` | Explorer and BENS databases | none | no CA store in the image (no ca-certificates package; `/etc/ssl/certs` holds only the snake-oil certificate) | no: inbound only | not affected (no CA store) | fixed (adopted v0.10.0, 2026-10-21; pin moved to 18.7, 2026-11-24) | 2026-11-24, image filesystem read | sandbox |
 | Foundry `v1.8.6` (Contracts CI) | Contract build and test toolchain | none | app bundle: rustls-webpki 0.103.16, webpki-roots 1.0.10 | build-time only | Foundry v1.8.6 | fixed (adopted v0.10.0, 2026-10-22) | 2026-10-22, carried over | sandbox |
 
@@ -259,6 +259,8 @@
   acquisition and an API call carrying that token have not been run.
 - `@azure/msal-browser` 5.31.1 (v0.15.0) was built and unit-tested only; it was
   not loaded in a browser.
+- `jose` 6.3.1 (v0.15.1) was built and unit-tested only; no sign-in and no
+  token check against a running API has been run with it.
 
 ## Closed and finalised auctions cannot be reopened
 - `BondAuction` has no closed→open transition and the NB Bond API has no
@@ -295,25 +297,22 @@
   prevents the operator from triggering it by accident.
 
 ## nb-bond-api request-path chain reads bubble up as opaque 500s
-- Triggered by a briefly unreachable Besu RPC. When the operator runs
-  a request that needs a fresh chain read (auction create, close,
-  finalise, central-bank tx, bidder bid submission, even GETs that
-  resolve contract addresses), and the chain is unreachable, the
-  request fails with `500 Internal Server Error` and a `detail` like
-  `unhandled: RPC unavailable: request timeout (code=TIMEOUT,
-  version=…)`.
-- The operator can't tell from the response whether the contract
-  reverted (a real domain error worth understanding) or the chain
-  is simply unreachable (a wait-and-retry condition). The UI surfaces
-  the raw 500 as a toast, which is unhelpful.
-- Planned follow-up: in `services/nb-bond-api/src/app.ts`'s error
-  middleware, detect `RpcUnavailableError` (already exported by
-  `chain.ts`) and `getaddrinfo EAI_AGAIN` / `ECONNREFUSED` /
-  `request timeout` patterns from raw ethers errors, and translate
-  them to `503 Service Unavailable` with `detail: "RPC unavailable
-  — wait for the Besu pod to become ready, then retry"`. The
-  frontend's `httpClient.js` already maps `detail` into the toast
-  body, so the change lands without UI work.
+- Triggered by a briefly unreachable Besu RPC. A request that needs a live
+  chain call (auction create, close, finalise, central-bank transaction,
+  bidder bid submission) fails with `500 Internal Server Error` and the raw
+  error text in `detail`, such as `RPC unavailable: request timeout (…)`.
+  Reads of bonds and auctions come from the local projection and answer
+  `503 Service Unavailable` when it is incomplete.
+- The operator can't tell from a 500 whether the contract reverted (a real
+  domain error worth understanding) or the chain is simply unreachable (a
+  wait-and-retry condition). The UI surfaces it as a toast, which is
+  unhelpful.
+- Planned follow-up: in the error middleware
+  (`services/nb-bond-api/src/http.ts`), map `RpcUnavailableError` (exported by
+  `chain.ts`) and the connection and timeout errors from ethers to `503` with a
+  `detail` that says to wait for the Besu pod and retry. The middleware already
+  maps `DependencyUnavailableError` to `503`. The frontend's `httpClient.js`
+  maps `detail` into the toast body, so the change lands without UI work.
 
 ## Auction close timing is chain-enforced — no operator discretion
 - `BondAuction.closeAuction` reverts with `InBidPhase()` (selector
@@ -373,7 +372,7 @@
   [`docs/plans/archive/bidders-and-central-bank-plan.md`](plans/archive/bidders-and-central-bank-plan.md).
 
 ## Central Bank operator is not on its own WNOK allowlist by default
-- The local WNOK deploy (`contracts/script/norges-bank/03_Wnok.s.sol`
+- The local WNOK deploy (`contracts/script/norges-bank/07_WnokSetup.s.sol`
   + `11_BondSetup.s.sol`) allowlists Nordea, DNB, and the relevant
   protocol contracts, but does **not** add the Norges Bank operator
   account itself. As a result, `POST /v1/central-bank/wnok/transfer`
@@ -645,7 +644,8 @@
   Content-Security-Policy for an analytics host the sandbox does not use).
   Newer lines not taken: Python 3.15 (BENS) and Kind node v1.37.0. Node.js
   moved to 26.15.0 and the frontend build base to `node:24.24.0-alpine` on
-  2026-12-10. Besu moved to 26.11.2 on 2026-11-24, skipping 26.11.1, whose only
+  2026-12-10, and to 26.15.1 on 2026-12-18. Besu moved to 26.11.2 on
+  2026-11-24, skipping 26.11.1, whose only
   change 26.11.2 carries, and PostgreSQL moved to 18.7 the same day. The NB UI
   nginx base pin stays on 1.30.6: Docker Hub, where the pin points, has
   published no newer `nginxinc/nginx-unprivileged` image in the 1.30 line since
@@ -653,6 +653,17 @@
   `ghcr.io/nginx`; it has not been adopted or tested, and the pin report does
   not see it. `postgres:18.7` shows as moved (its tag resolves to a new digest);
   the pin is unchanged, and the move was not examined.
+- **Node.js 26.15.1 is a security update** (released 2026-12-17). It fixes
+  [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability),
+  rated critical: `JSON.parse` on certain malformed documents corrupts memory,
+  which can crash the process or run code, in every earlier 26.x release. The
+  NB Bond API parses JSON from its clients and from the node it reads, so the
+  pin moved on 2026-12-18. The NB Bond API and NB UI images need a rebuild to
+  pick it up. Node.js 24 is not affected, so the Blockscout frontend build base
+  stays on `node:24.24.0-alpine`. Releases up to v0.15.1 build both images on
+  26.15.0.
+- **FastAPI 0.168.1** was taken in the dependency round of 2026-12-22, with
+  `uvicorn` 0.58.0. Neither had a security fix.
 - **Kubernetes 1.36.8 is not taken.** It fixes CVE-2026-124275 (remote code
   execution in the API server through a CustomResourceDefinition) and
   CVE-2026-126533 (token disclosure by the garbage collector), both of which
@@ -682,14 +693,15 @@
     (`/usr/local/lib/node_modules/npm`, about 19 MB) with its own bundled
     packages, plus Debian packages the service never uses (git, mercurial,
     compilers), and image scanners report all of them. The service does
-    not run npm: the image starts `node` directly. `node:26.15.0` bundles npm
-    11.21.3 with brace-expansion 5.0.12, undici 6.29.1 and ip-address 10.7.5
+    not run npm: the image starts `node` directly. `node:26.15.0` (and
+    26.15.1) bundles npm 11.21.3 with brace-expansion 5.0.12, undici 6.29.1
+    and ip-address 10.7.5
     (the 26.13.1 base had 5.0.9, 6.28.0 and 10.5.0), which clears the findings
     on those three, but also tar 7.5.22: the advisories published against tar
     from 2026-12-02 are all fixed only in tar 8.0.0 and later, which npm does
     not bundle yet. Debian 13 still has no fix for the open Linux-PAM issues,
     and its glibc security update (2.41-12+deb13u6) is not in the base image
-    yet. The NB Bond API runtime stage removes npm (2026-12-14), so the
+    yet. The NB Bond API runtime stage removes npm (v0.15.1), so the
     running container does not hold it or its bundled packages. Removing files
     in a later layer does not take them out of the base layers, so a scanner
     that reads every layer can still report them. Moving the runtime stage to a
@@ -742,8 +754,9 @@
   request but list no required checks, so `validate-image-pins`, like the other
   validate jobs, blocks a merge only because a reviewer reads its result.
   Making it required is a repository setting, not a code change.
-- GitHub Actions are pinned by commit, with the release in a comment that
-  Dependabot keeps up to date. Not pinned by digest: the optional local tools
+- GitHub Actions are pinned by commit. All but `foundry-rs/foundry-toolchain`
+  and `crytic/slither-action` name the release in a comment that Dependabot
+  keeps up to date. Not pinned by digest: the optional local tools
   `contracts/slither.sh` (`trailofbits/eth-security-toolbox:latest`, amd64-only)
   and `services/blockscout/bens-microservice/regen-openapi.sh`
   (`openapitools/openapi-generator-cli`, no tag); and the system images inside
@@ -780,6 +793,15 @@
   "Follow-ups Found Along the Way".
 - Planned follow-up: investigate whether BENS should create the table before
   it reports ready, or the indexer should retry.
+
+## BENS `addresses:lookup` answers 500 without an address
+- `GET /api/v1/{chain_id}/addresses:lookup` without `address` answers `500`.
+  `lookup_address` in
+  `services/blockscout/bens-microservice/src/openapi_server/impl/domains_extractor.py`
+  passes three query arguments also when the query has two parameters. With an
+  address it answers normally.
+- Seen on 2026-12-16, the same before and after that day's package updates.
+- Planned follow-up: pass the address only when the query filters on it.
 
 ## sandbox.sh build-images is Blockscout-only today
 - `./sandbox.sh build-images` only wraps
@@ -845,7 +867,7 @@
   including the ESM `@noble/secp256k1`). Babel 8 needs Node `^22.18.0 || >=24.11.0`,
   which the Node 26 pin in `common/node-version.env` satisfies. The two packages
   are coupled: `@babel/preset-env` 8 peer-requires core 8.
-- The root `package.json` pins `@babel/core` 8.1.2 as a dev dependency on purpose.
+- The root `package.json` pins `@babel/core` 8.1.7 as a dev dependency on purpose.
   Without it npm hoists jest's own `@babel/core` 7 to the root, `babel-jest`
   resolves that copy, and the Babel 8 preset would load under core 7. With it,
   `babel-jest` and the workspace share the root core 8. An `overrides` entry on
@@ -854,19 +876,22 @@
 - Jest 30's internals (`@jest/transform`, `jest-config`, `jest-snapshot`,
   `istanbul-lib-instrument`) and `eslint-plugin-react-hooks` depend on
   `@babel/core` 7 directly, so each keeps a nested Babel 7 copy. That is the
-  expected duplicate tree, and `npm ls` reports it clean. It collapses when those
-  packages support Babel 8; then the root dev dependency can go.
+  expected duplicate tree. It collapses when those packages support Babel 8;
+  then the root dev dependency can go.
+- `npm ls` does not report the tree as clean: `npm ls @babel/core --all` exits 1.
+  The `@babel/plugin-syntax-*` packages that jest brings through
+  `babel-preset-current-node-syntax` are hoisted beside the root core 8 but
+  peer-require core 7. `npm ci` accepts the lockfile and the tests pass.
+  `npm ls --all` also marks other packages `invalid`; those have not been
+  examined (checked 2026-12-22 with npm 11.21.3).
 
-## Two dependency updates are held back because they add packages
-- `vite` 8.4.x (nb-ui) adds an optional Windows-only package,
-  `napi-windows-process-start-time`, that is not in the tree. `vite` stays on
-  8.3.8. No advisory is open against it (checked 2026-12-16).
-- `@babel/core` 8.1.5 and later (nb-bond-api tests and lint; 8.1.7 is the
-  release proposed on 2026-12-14) adds `@types/convert-source-map`, also not in
-  the tree. It stays on 8.1.2. No advisory is open against it (checked
-  2026-12-16).
-- Each waits for a decision on the new package. Dependabot keeps proposing
-  them.
+## Open advisories that have no Dependabot alert (2026-12-22)
+- `anyio`
+  ([GHSA-g36m-r6gw-cj73](https://github.com/agronholm/anyio/security-advisories/GHSA-g36m-r6gw-cj73),
+  high): 4.16.0, the version in the name service image, is in range and no fixed
+  release exists. It concerns `run_process` with a path-like command, which the
+  name service does not call.
+- Planned follow-up: move `anyio` when a fixed release appears.
 
 ## Every bond holder must be on the WNOK allowlist or the whole coupon payment reverts
 - `BondManager.payCoupon` settles every holder in one transaction and does not

@@ -40,11 +40,12 @@ expects local deployment accounts, create the local env file:
 
 ```console
 cd contracts
-cp .env.example .env
+node ../scripts/generate-local-sandbox-fixtures.mjs
 ```
 
-Edit the placeholder `PK_*` values for your local sandbox. These values are
-local-only and must never be reused outside local development.
+This writes `.env` with the local fixture values that match the sandbox genesis;
+an existing file is kept. These values are local-only and must never be reused
+outside local development.
 
 Then install the contract dependencies:
 

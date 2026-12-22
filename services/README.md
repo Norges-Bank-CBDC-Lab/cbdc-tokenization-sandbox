@@ -36,9 +36,10 @@ Blockscout is configured conservatively for local use. The values files under
 internet-facing deployment templates.
 
 The backend/frontend release refs are pinned in `common/images.yaml`, but those
-release images are no longer published upstream. On a fresh machine or after
-`registry-reset`, run `./sandbox.sh build-images` once to clone the pinned tags,
-build them, and push them into the local registry before starting Blockscout.
+release images are no longer published upstream. On a fresh machine, after
+`registry-reset`, or after an upgrade that changes the Blockscout build, run
+`./sandbox.sh build-images` to clone the pinned tags, build them, and push them
+into the local registry before starting Blockscout.
 Postgres and the smart-contract-verifier remain ordinary pinned upstream
 images. See `docs/KNOWN_ISSUES.md` for the publication limitation.
 

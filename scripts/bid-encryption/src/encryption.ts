@@ -20,7 +20,7 @@ export interface BidPlaintext {
   isin: string;
   bidder: string;
   nonce: string;
-  rate: string; // scaled by 1e18, represents interest rate (RATE) or price per 100 (PRICE)
+  rate: string; // basis points (425 = 4.25%): interest rate (RATE), or price per 100 (PRICE, BUYBACK)
   units: string; // number of 1,000 NOK nominal units
   salt: string;
   bidderNonce: string; // uint256 decimal string

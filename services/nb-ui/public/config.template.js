@@ -1,7 +1,7 @@
-// Runtime-config template. At container start an init step substitutes the
-// __PLACEHOLDERS__ from chart-supplied env vars (envsubst-style) and writes the
-// result to /usr/share/nginx/html/config.js so the same built bundle works in
-// every environment without a rebuild. See services/nb-ui/DEVELOPMENT.md.
+// Runtime-config template with __PLACEHOLDERS__, for a deployment that renders
+// config.js itself. The chart in this repo does not use it: it renders
+// config.js from helm/templates/configmap.yaml. See
+// services/nb-ui/DEVELOPMENT.md.
 window.__APP_CONFIG__ = {
   API_BASE_URL: '__API_BASE_URL__',
   EXPLORER_BASE_URL: '__EXPLORER_BASE_URL__',
