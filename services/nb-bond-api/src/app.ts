@@ -35,6 +35,7 @@ import { computeLag, deriveStatus, sanitiseRpcUrl } from './health';
 import {
   HttpError,
   badRequest,
+  bodyParserErrorMiddleware,
   conflict,
   notFound,
   okResponse,
@@ -159,6 +160,7 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
   const trustProxyHops = dependencies.trustProxyHops ?? envVariables.TRUST_PROXY_HOPS;
   if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
   app.use(express.json());
+  app.use(bodyParserErrorMiddleware);
   app.use(helmet());
   app.use(
     cors({

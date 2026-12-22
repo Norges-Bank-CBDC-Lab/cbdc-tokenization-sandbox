@@ -10,6 +10,12 @@ jest.mock('../src/auth', () => ({
   recognizedRoles: ['Sandbox.Operator', 'Sandbox.Tester'],
 }));
 
+jest.mock('../src/chain', () => ({
+  ...jest.requireActual('../src/chain'),
+  provider: { getBalance: () => Promise.resolve(0n) },
+  getWnok: () => Promise.reject(new Error('no chain in this test')),
+}));
+
 import { createApp } from '../src/app';
 import { openDatabase, type IngestionDatabase } from '../src/ingestion-db';
 
@@ -77,5 +83,32 @@ describe('createApp', () => {
       title: 'Validation failed',
       status: 400,
     });
+  });
+
+  const postBidder = (body: string) =>
+    fetch(`${baseUrl}/v1/bidders`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+
+  it.each([
+    ['malformed JSON', '{"name":', 400, 'Bad Request'],
+    [
+      'a body over the limit',
+      JSON.stringify({ name: 'x'.repeat(102_400) }),
+      413,
+      'Payload Too Large',
+    ],
+  ])('answers %s with a problem response', async (_case, body, status, title) => {
+    const response = await postBidder(body);
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ title, status, instance: '/v1/bidders' });
+  });
+
+  it('still accepts a readable body', async () => {
+    const response = await postBidder(JSON.stringify({ name: 'Body parser test' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ name: 'Body parser test' });
   });
 });

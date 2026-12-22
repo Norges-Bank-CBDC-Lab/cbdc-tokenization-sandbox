@@ -314,17 +314,6 @@
   maps `DependencyUnavailableError` to `503`. The frontend's `httpClient.js`
   maps `detail` into the toast body, so the change lands without UI work.
 
-## nb-bond-api answers 500 to a request body it cannot read
-- A `POST` with malformed JSON gets `500 Internal Server Error` with the parser
-  message in `detail`, and a body over the JSON parser's 100 kB limit gets the
-  same status. The expected answers are `400` and `413`. Each one is also logged
-  as an unhandled error (checked 2026-12-22).
-- The error middleware (`services/nb-bond-api/src/http.ts`) does not read the
-  status that the body parser sets on its errors.
-- No state changes: the request is rejected before it reaches a route.
-- Planned follow-up: pass the parser's 4xx status through the middleware and
-  add a test.
-
 ## Auction close timing is chain-enforced — no operator discretion
 - `BondAuction.closeAuction` reverts with `InBidPhase()` (selector
   `0xeec5b85e`) when `block.timestamp <= metadata.end`. Once an auction
