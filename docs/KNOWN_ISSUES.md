@@ -660,13 +660,10 @@
   NB Bond API parses JSON from its clients and from the node it reads, so the
   pin moved on 2026-12-18. The NB Bond API and NB UI images need a rebuild to
   pick it up. Node.js 24 is not affected, so the Blockscout frontend build base
-  stays on `node:24.24.0-alpine`. The new pin is on `development` and not yet in
-  a release: v0.15.1 builds both images on 26.15.0.
-- **FastAPI 0.168.1 is left for the next dependency round** (assessed
-  2026-12-16, at 0.168.0; 0.168.1 changes only documentation). 0.168.0 lets a
-  dependency be decorated with `@contextmanager` or `@asynccontextmanager`; it
-  has no security fix, the same requirements as 0.167.0, and the name service
-  declares no FastAPI dependencies. The name service stays on 0.167.0.
+  stays on `node:24.24.0-alpine`. Releases up to v0.15.1 build both images on
+  26.15.0.
+- **FastAPI 0.168.1** was taken in the dependency round of 2026-12-22, with
+  `uvicorn` 0.58.0. Neither had a security fix.
 - **Kubernetes 1.36.8 is not taken.** It fixes CVE-2026-124275 (remote code
   execution in the API server through a CustomResourceDefinition) and
   CVE-2026-126533 (token disclosure by the garbage collector), both of which
