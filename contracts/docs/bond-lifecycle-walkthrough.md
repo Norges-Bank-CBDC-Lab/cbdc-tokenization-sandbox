@@ -15,7 +15,8 @@ If you prefer a service-assisted operator path instead of calling the contracts
 directly, see [`services/nb-bond-api/README.md`](../../services/nb-bond-api/README.md)
 and [`services/nb-bond-api/DEVELOPMENT.md`](../../services/nb-bond-api/DEVELOPMENT.md).
 That service can create auctions, close them, compute allocations off-chain,
-submit finalisation, and trigger coupon or redemption flows. Dealer bid
+submit finalisation, and pay coupons, where the final payment repays principal
+and closes the bond. Dealer bid
 submission still happens on-chain through the CLIs under `scripts/`.
 
 ## Before you start
@@ -103,10 +104,11 @@ You need that `auctionId` for bid signing, encryption, and submission.
 
 NB Bond API equivalent:
 
-- `POST /v1/bonds/{isin}/auctions`
+- `POST /v1/bonds`, then `POST /v1/bonds/{isin}/auctions`
 
-The response includes `auctionId`, `auctionPubKey`, and the relevant contract
-addresses for the dealer-side bid flow.
+The second call returns the updated bond: the auction id is `auctions[].id`, the
+sealing key is `auctions[].sealingPubKey`, and the contract addresses for the
+dealer-side bid flow are under `contracts`.
 
 ## 3. Encrypt and submit bids
 
@@ -115,7 +117,7 @@ bidder signatures:
 
 ```bash
 cd scripts/bid-encryption
-npm run encrypt ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json \
+npm run encrypt -- ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json \
   --chainId 2018 \
   --verifyingContract <bond-auction-address> \
   --auctionId <auction-id>
@@ -125,7 +127,7 @@ Then submit the sealed bids:
 
 ```bash
 cd scripts/bid-submitter
-npm run submit --sealed-bids ../../.tmp/bid-encryption/examples/basic/sealed.json \
+npm run submit -- --sealed-bids ../../.tmp/bid-encryption/examples/basic/sealed.json \
   --keys ./examples/bids.keys.json \
   --bond-auction <bond-auction-address> \
   --auction-id <auction-id> \
@@ -199,7 +201,7 @@ For RATE auctions this will:
 
 NB Bond API equivalents:
 
-- `POST /v1/auctions/{auctionId}/close`
+- `PATCH /v1/auctions/{auctionId}` with body `{"status": "closed"}`
 - `PUT /v1/auctions/{auctionId}/finalisation`
 
 The service owns the sealing keypair, unseals bids off-chain, computes the
@@ -295,4 +297,4 @@ This creates a BUYBACK auction and settles through the buyback path in
 - [`scripts/bid-submitter/README.md`](../../scripts/bid-submitter/README.md)
   for on-chain bid submission
 - [`services/nb-bond-api/DEVELOPMENT.md`](../../services/nb-bond-api/DEVELOPMENT.md)
-  for the HTTP operator flow around auctions, coupon payment, and redemption
+  for the HTTP operator flow around auctions, coupon payment, and maturity

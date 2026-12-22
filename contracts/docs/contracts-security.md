@@ -46,7 +46,7 @@ in [`contracts/src/common/Roles.sol`](../src/common/Roles.sol).
 | `BOND_AUCTION_ADMIN_ROLE` | `BondAuction` | Can create, close, cancel, and finalise auctions. In practice this should align with the `BondManager` control path. |
 | `BOND_CONTROLLER_ROLE` | `BondToken` | Can create partitions, extend or reduce offering, mint by ISIN, update coupon state, and mark bonds matured. Held by `BondManager` and by `BondDvP` (for redemption and buyback burns); granted separately from controller status. |
 | `SUBMIT_ORDER_ROLE` | `OrderBook` | Can submit buy and sell orders. Granted only to the `Broker` contracts, which let a client revoke only its own orders. |
-| `SETTLE_ROLE` | `BondDvP` | Can execute settlement, including bond-leg and cash-leg transfers. Misconfiguration here directly affects issuance, buyback, coupon, and redemption flows. |
+| `SETTLE_ROLE` | `BondDvP`, `DvP` | Can execute settlement, including bond-leg and cash-leg transfers. Misconfiguration here directly affects issuance, buyback, coupon, and redemption flows. |
 | `MINTER_ROLE` / `BURNER_ROLE` / `TRANSFER_FROM_ROLE` | `Wnok` and related cash flows | Control the tokenized cash leg and the ability to move cash during settlement. `BondDvP` holds `TRANSFER_FROM_ROLE` and moves WNOK for every bond cash leg, bounded by the payer's allowance: the bidder's for issuance and the government reserve account's for buyback, coupon, and redemption. |
 
 ## Critical workflow boundaries
@@ -93,8 +93,8 @@ in [`contracts/src/common/Roles.sol`](../src/common/Roles.sol).
   `TODO` to publish a bid root for stronger transparency around finalisation.
 - `GlobalRegistry` is explicitly documented in code as a test-environment
   helper, not a production registry design.
-- The repository contains strong unit and integration coverage, but does not
-  yet publish dedicated invariant or property-based tests for the bond system.
+- The repository has unit, integration, and property-style (fuzz) tests, but
+  dedicated invariant tests cover only `BondToken`.
 - This document does not replace a deployment runbook, key-management policy,
   or external review.
 

@@ -25,10 +25,10 @@ metadata under `services/blockscout/bens-microservice/` are tracked as
 repository code. See `services/blockscout/bens-microservice/README.md` for the
 local provenance note.
 
-The checked-in ABI artifacts under `services/nb-bond-api/src/abi/`,
-`scripts/bid-submitter/src/abi/`, and `contracts/out/` are generated from the
-Solidity sources and should be refreshed whenever SPDX identifiers or compiler
-metadata change.
+The checked-in ABI artifacts under `services/nb-bond-api/src/abi/` and
+`scripts/bid-submitter/src/abi/` are generated from the Solidity sources (as is
+the untracked `contracts/out/` build output) and should be refreshed whenever
+SPDX identifiers or compiler metadata change.
 
 ## Deployment-time third-party software
 

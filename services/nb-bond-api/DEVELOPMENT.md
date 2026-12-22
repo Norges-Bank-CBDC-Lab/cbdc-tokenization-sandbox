@@ -20,7 +20,7 @@ The API is defined by the OpenAPI 3.1 document in `services/nb-bond-api/openapi.
 
 ### 1.2 What it does not do
 
-- It does not provide endpoints for dealers/investors to place bids. Bids are submitted on-chain to `BondAuction` using the CLIs under `scripts/` (see §5).
+- It does not provide endpoints for external dealers/investors to place bids: they submit on-chain to `BondAuction` using the CLIs under `scripts/` (see §5). Only the sandbox bidder roster can bid through the API (`POST /v1/bidders/{address}/bids`), which signs with the stored key.
 - It does not provide endpoints for secondary-market order placement. Scenario 3 (secondary bond trading) has no on-chain venue in this repository.
 - It implements two configurable auth modes — `none` (sandbox default, header accepted but ignored) and `entra` (JWT validated against a Microsoft Entra ID tenant). See §7.7. The OpenAPI document always declares `bearerAuth`; the `none` mode is a runtime override for the sandbox.
 
@@ -123,7 +123,7 @@ Important: the same field name `rate` is reused across auction types:
 
 The API treats bond quantities as whole "units". In this sandbox, `size` and
 `units` are expressed in whole 1,000 NOK nominal units (see the generated
-`CreateAuctionRequest.size` description in `services/nb-bond-api/openapi.json`).
+`CreateAuctionBody.size` description in `services/nb-bond-api/openapi.json`).
 
 ### 3.5 Rate vs yield (naming convention)
 
@@ -139,6 +139,9 @@ The sandbox has no secondary-market price discovery, so at par issuance the coup
 Base path is `/v1`. All request and response bodies are JSON. The full
 v2 design (rationale + DTO catalog) lives in
 [`docs/plans/archive/openapi-v2-plan.md`](../../docs/plans/archive/openapi-v2-plan.md).
+
+The bidders, central-bank, banking, operations, registry and events routes are
+described in [`README.md`](README.md) and [`openapi.json`](openapi.json).
 
 Two architectural rules apply across the surface:
 
@@ -184,9 +187,13 @@ failures populate `errors[]` with `{ field, message }` entries.
 
 ### 4.3 Auctions
 
+- `POST /v1/bonds` (`operationId: createBond`)
+  - Pre-stages a bond; returns the `Bond` (`201`).
+- `DELETE /v1/bonds/{isin}` (`operationId: disableBond`)
+  - Soft-disables a bond; `204`, or `409` when the preconditions are not met.
 - `POST /v1/bonds/{isin}/auctions` (`operationId: createAuction`)
   - Body: `CreateAuctionBody` — `{ type, end (BigIntString), size (BigIntString), maturityDuration (BigIntString | null) }`.
-  - Behavioural rules: first auction for an ISIN must be `RATE`; subsequent auctions cannot be `RATE`; `maturityDuration` is required for `RATE`.
+  - Behavioural rules: first auction for an ISIN must be `RATE`; subsequent auctions cannot be `RATE`; `maturityDuration` is required for `RATE` on a bond not yet created with `POST /v1/bonds`.
   - Returns the updated `Bond` with the new auction in its `auctions[]`.
 - `GET /v1/auctions` (`operationId: listAuctions`)
   - Returns `Auction[]` across all bonds — flat view of the same tree (each auction is identical to its nested counterpart). Useful for "auctions by status" filtering without going through bonds.
@@ -202,7 +209,7 @@ failures populate `errors[]` with `{ field, message }` entries.
   - Returns the cancelled `Auction`.
 - `PUT /v1/auctions/{auctionId}/finalisation` (`operationId: finaliseAuction`)
   - Body: `FinaliseBody` — `{ approve: true, winningBidIndexes, expectedClearingRate }`. Both selection fields are required.
-  - Re-fetches the sealed bids from chain, recomputes the uniform-price allocation + clearing rate over **exactly the selected bids**, rejects (`400`) if the recomputed rate differs from `expectedClearingRate`, rebuilds per-allocation proofs (paired to bids by `bidIndex`), and sends `BondManager.finaliseAuction(isin, allocations, proofs).`
+  - Re-fetches the sealed bids from chain, recomputes the allocation (uniform price for `RATE` / `PRICE`, pay-as-bid for `BUYBACK`) and clearing rate over **exactly the selected bids**, rejects (`400`) if the recomputed rate differs from `expectedClearingRate`, rebuilds per-allocation proofs (paired to bids by `bidIndex`), and sends `BondManager.finaliseAuction(isin, allocations, proofs).`
   - There is no local-only reject state. Use the durable cancel transition when the allocation must not be issued.
   - Returns the updated `Auction`.
 
@@ -216,7 +223,7 @@ failures populate `errors[]` with `{ field, message }` entries.
 
 ## 5. Bid submission (dealer workflow, CLIs)
 
-The NB Bond API does not accept bids over HTTP. Dealers submit bids directly to the on-chain `BondAuction` contract. Two CLIs are provided:
+Apart from the sandbox-only `POST /v1/bidders/{address}/bids`, the NB Bond API does not accept bids over HTTP. Dealers submit bids directly to the on-chain `BondAuction` contract. Two CLIs are provided:
 
 - `scripts/bid-encryption`: produces ciphertext and plaintext hash compatible with the on-chain auction, and can embed bid intent signature material.
 - `scripts/bid-submitter`: submits sealed bids on-chain to `BondAuction.submitBid`.
@@ -228,13 +235,13 @@ From `scripts/bid-encryption/`:
 ```bash
 npm install
 node ../generate-local-sandbox-fixtures.mjs
-npm run encrypt ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json --chainId 2018 --verifyingContract 0x... --auctionId 0x...
+npm run encrypt -- ../../.tmp/bid-encryption/examples/basic/seal.example.json ../../.tmp/bid-encryption/examples/basic/sealed.json --chainId 2018 --verifyingContract 0x... --auctionId 0x...
 ```
 
 Notes:
 
-- `--verifyingContract` is the deployed `BondAuction` address (discover it via `GET /v1/health` or the `CreateAuctionResponse`).
-- `--auctionId` is returned from `POST /v1/bonds/{isin}/auctions`.
+- `--verifyingContract` is the deployed `BondAuction` address (discover it via `GET /v1/health` (`contracts.bondAuction`) or `contracts.auction` on the returned `Bond`).
+- `--auctionId` is `auctions[].id` in the `Bond` returned by `POST /v1/bonds/{isin}/auctions`.
 - The encryption input format supports embedding `bidderSig` and `bidderNonce` under a `signing` object. These values are used by the API when it finalises an auction (it constructs proof tuples from unsealed plaintext).
 
 ### 5.2 Dealer bid submission (on-chain)
@@ -244,7 +251,7 @@ From `scripts/bid-submitter/`:
 ```bash
 npm install
 node ../generate-local-sandbox-fixtures.mjs
-npm run submit --sealed-bids ../../.tmp/bid-encryption/examples/basic/sealed.json --keys ./examples/bids.keys.json --bond-auction 0x... --auction-id 0x... --rpc-url http://besu.cbdc-sandbox.local:8545
+npm run submit -- --sealed-bids ../../.tmp/bid-encryption/examples/basic/sealed.json --keys ./examples/bids.keys.json --bond-auction 0x... --auction-id 0x... --rpc-url http://besu.cbdc-sandbox.local:8545
 ```
 
 `--bond-auction` is the deployed `BondAuction` address. `--auction-id` is the bytes32 auction ID.
@@ -310,8 +317,8 @@ Scenario 3 (secondary bond trading) has no on-chain venue in this repository and
 
 The sealing public key used by bidders is returned from:
 
-- `GET /v1/health` (`sealingPublicKey`)
-- `POST /v1/bonds/{isin}/auctions` (`auctionPubKey`)
+- `GET /v1/health` (`sealingPubKey`)
+- `POST /v1/bonds/{isin}/auctions` (`auctions[].sealingPubKey`)
 
 If the service generates a new sealing key on boot (because `AUCTION_OWNER_SEAL_PK` is unset), then bids encrypted to the previous public key cannot be unsealed by the restarted service. For stable environments, set `AUCTION_OWNER_SEAL_PK` explicitly.
 The local sandbox fixture generator does this for the Helm-based sandbox flow.
@@ -323,7 +330,7 @@ Finalisation recomputes the allocation server-side over the operator-selected `w
 Typical 4xx errors:
 
 - `400 end must be in the future`: the `end` timestamp is not valid.
-- `400 maturityDuration is required for RATE`: missing field for `RATE`.
+- `400 maturityDuration is required for RATE on a new bond`: missing field for `RATE`.
 - `400 first auction for ISIN must be RATE`: you attempted `PRICE` or `BUYBACK` for an ISIN with no prior issuance.
 - `409 auction must be closed to finalise`: you called finalisation before closing the auction.
 - `400 clearing-rate mismatch`: the clearing rate the server recomputed over `winningBidIndexes` differs from the submitted `expectedClearingRate`; no allocation was submitted.
@@ -334,8 +341,8 @@ Typical 4xx errors:
 The local sandbox pod runs hardened by default:
 
 - the container image (`services/nb-bond-api/Dockerfile`) declares
-  `USER node`, so the runtime process runs as the unprivileged `node` user
-  (uid 1000) shipped by the upstream Node image, not as root;
+  `USER 1000:1000`, so the runtime process runs as the unprivileged `node` user
+  shipped by the upstream Node image, not as root;
 - the pod's `securityContext` sets `fsGroup: 1000` so the `/app/data`
   volume (a PVC by default, with `emptyDir` fallback) is group-writable for
   uid 1000; it is the only writable runtime path and holds
@@ -349,7 +356,7 @@ under `podSecurityContext` and `securityContext`, so non-local deployments
 can override them (e.g. to also set `readOnlyRootFilesystem: true` with
 appropriate writable tmp mounts — deliberately deferred from the sandbox
 default since it requires per-platform validation of any transitive write
-paths under `/tmp` or `~/.npm`).
+paths under `/tmp`).
 
 The local default uses `NB_BOND_API_AUTH_MODE=none`. Deployed environments may
 use `entra`, which validates Entra bearer tokens and app roles. This remains a
@@ -550,13 +557,14 @@ in-process. See [`docs/AZURE_BOUNDARY.md`](../../docs/AZURE_BOUNDARY.md).
 
 `GET /v1/health` returns a three-state `status` plus two diagnostic
 blocks. The operator UI's [`HealthBadge`](../nb-ui/src/components/HealthBadge.jsx)
-polls this every 7s and renders the colour from `status`. The full
+polls this every 60 s while healthy and every 10 s while degraded (backing off
+when it cannot be reached) and renders the colour from `status`. The full
 shape:
 
 ```jsonc
 {
   "status": "ok" | "degraded" | "down",
-  "contracts": { "bondManager", "bondAuction", "bondToken", "wnok" },
+  "contracts": { "bondManager", "bondAuction", "bondToken", "wnok", "bondManagerCompatible" },
   "sealingPubKey": "0x…",
   "chain": {
     "rpcUrl": "http://besu-archive.besu:8545",  // sanitised — protocol://host[:port] only

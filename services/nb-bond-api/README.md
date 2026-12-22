@@ -19,7 +19,7 @@ header — clients send `If-None-Match` to get a `304` short-circuit
 during polling. See `DEVELOPMENT.md` §7.6 for the caching protocol
 and §7.7 for the two auth modes (`none`, `entra`).
 
-Two sandbox-only resource families sit alongside the bond tree:
+Further resource families sit alongside the bond tree:
 
 - **`bidders`** — sandbox impersonable bidder roster. `GET /v1/bidders`
   lists the roster, `POST /v1/bidders` creates a bidder (generating a
@@ -38,12 +38,14 @@ Two sandbox-only resource families sit alongside the bond tree:
   balance, allowlist size, `available` flag); `GET/PUT/DELETE
 /v1/central-bank/allowlist[/{address}]` manage the allowlist; and
   `POST /v1/central-bank/wnok/{mint,burn,transfer}` drive WNOK
-  operations from the CB account. All `central-bank` endpoints respond
-  `503 Service Unavailable` when `CENTRAL_BANK_PK` is unset or WNOK
-  isn't registered in `GlobalRegistry`.
+  operations from the CB account. When `CENTRAL_BANK_PK` is unset or WNOK
+  isn't registered in `GlobalRegistry`, `GET /v1/central-bank` answers `200`
+  with `available: false` and the other `central-bank` endpoints answer
+  `503 Service Unavailable`.
 - **`banking`** — surface over the per-bank TBD (tokenized bank
   deposit) tokens. `GET /v1/banking/banks` lists the configured banks (the
-  signer selector); `GET /v1/banking/tbd[/{address}]` returns each TBD with its
+  signer selector) and `POST /v1/banking/banks` adds one (deploying and
+  registering its TBD); `GET /v1/banking/tbd[/{address}]` returns each TBD with its
   owning bank, supply, WNOK reserve backing, and holders;
   `PUT/DELETE /v1/banking/tbd/{address}/allowlist/{holder}` and
   `POST /v1/banking/tbd/{address}/{mint,burn,transfer}` mutate it, signed by the
@@ -63,9 +65,10 @@ Two sandbox-only resource families sit alongside the bond tree:
 ### Projection-purity rule (SQLite tables)
 
 The local SQLite database mixes two kinds of tables with opposite
-durability rules. **Projection tables** (`auctions`, `auction_events`,
-`partitions`, `balances`, `balance_events`, `bond_events`,
-`ingestion_state`) hold only rows reproducible from chain logs — they are
+durability rules. **Projection tables** (`ingestion_state`,
+`projection_context`, `auctions`, `auction_events`, `auction_bids`,
+`auction_allocations`, `partitions`, `bond_state`, `balances`,
+`balance_events`, `bond_events`) hold only rows reproducible from chain logs — they are
 dropped and rebuilt from chain on every schema bump and on
 `POST /v1/admin/restart-ingestion?fromBlock=0`. **System-of-record tables**
 (`bidders`, `banks`, `operation_attempts`) hold data the chain cannot
@@ -120,8 +123,9 @@ start.
   The local sandbox generator sets this to a stable fixture value in the Helm secret.
 - `CENTRAL_BANK_PK` – optional; Central Bank operator key that must hold
   `MINTER_ROLE`, `BURNER_ROLE`, and `ALLOWLIST_ADMIN_ROLE` on WNOK. The local fixture
-  maps this to `PK_NORGES_BANK`. When unset, every `/v1/central-bank/*` endpoint
-  responds `503 Service Unavailable`. Sandbox-only — never deploy this key path
+  maps this to `PK_NORGES_BANK`. When unset, `GET /v1/central-bank` reports
+  `available: false` and the other `/v1/central-bank/*` endpoints respond
+  `503 Service Unavailable`. Sandbox-only — never deploy this key path
   against real funds.
 - `PK_NORDEA` / `PK_DNB` / `PK_ALICE_TBD` – optional; signing-key overrides
   for the fixture roles: the two configured roster banks (Nordea Bank, DNB
@@ -183,7 +187,7 @@ heartbeats keep idle streams active and carry no health data.
 
 ## Scripts
 
-- `npm run dev` – run ts-node via tsx
+- `npm run dev` – run `src/index.ts` with tsx
 - `npm run build` – emit compiled JS to `dist/`
 - `npm start` – run compiled server (entry `dist/index.js`)
 - `npm run clean:db` – reset database for fresh deployment.

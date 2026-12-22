@@ -45,9 +45,8 @@ tenant / client IDs.**
 
 ## Architecture
 
-The single network seam is `src/api/bondsApi.js`, `src/api/auctionsApi.js`,
-`src/api/biddersApi.js`, and `src/api/centralBankApi.js`. Components and
-hooks call those modules; the modules call `HttpClient`. `HttpClient`
+The single network seam is `src/api/`, with one `*Api.js` module per resource
+family. Components and hooks call those modules; the modules call `HttpClient`. `HttpClient`
 injects `Authorization: Bearer …` per request using whichever
 `AuthProvider` was resolved at startup (`src/auth/index.js`).
 
@@ -62,9 +61,13 @@ injects `Authorization: Bearer …` per request using whichever
 | `#/bidders`       | Sandbox bidder roster. Add / remove bidders, reveal stored keys (none mode), launch the impersonated-bid modal.            |
 | `#/central-bank`  | Norges Bank operator surface against WNOK — allowlist editor, mint / burn / transfer modals.                               |
 | `#/tbd`           | Banking — per-bank tokenized bank deposits (TBD): overview, "acting as bank" selector, allowlist / mint / burn / transfer. |
+| `#/coupon-payout` | Pay due bond coupons (operator-only).                                                                                      |
+| `#/registry`      | Read-only inventory of the `GlobalRegistry`.                                                                               |
+| `#/operations`    | Audit trail of operator-initiated on-chain operations.                                                                     |
+| `#/stocks`        | Placeholder.                                                                                                               |
 
 The top nav groups these into dropdown categories (Central Bank · Securities ·
-Banking). `#/bidders`, `#/central-bank`, and `#/tbd` carry a visible
+Banking · System). `#/bidders`, `#/central-bank`, and `#/tbd` carry a visible
 **sandbox-only** banner; private keys are stored in plaintext server-side and
 these pages must never be enabled outside the local sandbox.
 

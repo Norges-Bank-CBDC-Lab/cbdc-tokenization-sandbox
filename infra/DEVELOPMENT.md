@@ -177,7 +177,7 @@ forge create \
   --gas-price 0 \
   --priority-gas-price 0 \
   --gas-limit 10000000 \
-  --constructor-args <account-address>
+  --constructor-args <admin-address> "<token-name>" <token-symbol>
 ```
 
 Common failure modes:
